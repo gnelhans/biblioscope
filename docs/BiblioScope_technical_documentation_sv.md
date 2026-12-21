@@ -1,8 +1,8 @@
-# BiblioScope 0.997 – teknisk dokumentation
+# BiblioScope 0.998 – teknisk dokumentation
 
 Datum: 2026-12-21. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.997 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.998 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -10,9 +10,9 @@ Dokumentet beskriver hur version 0.997 är uppbyggd och hur nätverksanalyserna 
 |---|---|
 | `src/App.jsx` | Hela applikationen (React). Källan till alla byggen. |
 | `src/main.jsx`, `src/index.css` | Startpunkt och tom stilfil. |
-| `biblioscope_utv/biblioscope0997.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
+| `biblioscope_utv/biblioscope0998.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
 | `biblioscope_utv/OA-augment_dev/open-sources-augmenter.html` | Open Sources Augmenter 2.2 (fristående, ersätter `openalex-augmenter.html`, som ligger kvar). |
-| `biblioscope_utv/biblioscope03.html` … `0996.html` | Tidigare versioner, oförändrade. |
+| `biblioscope_utv/biblioscope03.html` … `0997.html` | Tidigare versioner, oförändrade. |
 | `backup/` | Säkerhetskopior av `App.jsx` före 0.4, 0.4 och 0.5. |
 | `LICENSE`, `CITATION.cff` | Licens (MIT) och citeringsuppgifter. |
 | `package.json`, `vite.config.js`, `dist/` | Vite-projektet. `dist/` är ett äldre bygge och är inte uppdaterat till 0.7. |
@@ -249,6 +249,14 @@ Funktionerna ligger i `App.jsx` (avsnittet *SOCIAL NETWORK ANALYSIS METRICS*) oc
 **CSV.** `FlowCitationTable` (citeringar bakom en nod eller pil i Historiographs flödesvyer) och `HistClusterLegend` (klusterkort, nyckelposter) använder `downloadCsv`. Nyckelposternas måttvärde formateras med `fmtM(rankM, …)`; titel, källa och DOI tas från de harmoniserade posterna (`D.records`).
 
 **Test (0.997).** Regressionstester mot 0.996: identiska utom `t96_99`, som förutsatte att Networks nollställdes vid flikbyte. Citeringstabellens CSV: 133 rader, lika många som tabellen. Klusterfiler: 21 kluster, 60 nyckelposter. Augmenter 2.2 med simulerade svar: som 2.1; nyckelfältet är `type="password"`.
+
+## 6m. Flikstruktur och separering av tidskrifter (0.998)
+
+**Flikar.** *Sources & Authors*, *Subject Map*, *Keywords* och *Top Papers* är inte längre egna flikar utan delvyer i *Overview* (`OverviewTab`, vald delvy i `useTabState("Overview.sub")`): Summary, Sources & Authors, Subject Map, Keywords, Most Cited. `SourceVariantsCard` ligger i *Preview*.
+
+**Separering.** `meta.sourceSplits` är en lista med namnnycklar (`nameKey`). `aggregate(records, {sourceSplits})` skickar den till `canonicalizeSources`, där poster och versioner med en separerad namnnyckel inte kopplas via ISSN (de grupperas bara med sina egna stavningsvarianter). `sourceVariants[].keys` anger namnnycklarna i varje grupp med antal; `sourceSeparated` listar de separerade. Åtgärden `setSourceSplit(key, on)` i `EditCtx`. Samlingsfilen får `settings: {mergePrefs, sourceSplits}`, som `parseCollectionFile` läser och `handleData` lägger i `meta`.
+
+**Test (0.998).** Alla delvyer i Overview visas; regressionstesterna identiska med 0.997. *Separate* på "SUSTAINABILITY · Sustainability" tog bort gruppen ur listan över namn kopplade via ISSN och lade namnet under *Separated by you*; *Join again* återställde. Separeringen följde med en exporterad och återinläst samling. I testdata förekom de separerade namnformerna bara i databasversioner inom sammanslagna poster, så antalet tidskrifter (384) ändrades inte.
 
 ## 6b. Klustring (0.8)
 

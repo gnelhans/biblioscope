@@ -867,8 +867,10 @@ function emptyRecord(){return{_src:"manual",ti:"",au:[],af:[],so:"",py:0,pd:"",d
 function ensureIds(records){return records.map(r=>r._id?{crLocal:[],...r}:{crLocal:[],...r,_id:uid("r")});}
 
 // Re-import an exported collection. IDs are re-keyed so two exports can be mixed.
+let _pendingSettings=null;   // collection-level choices (merge preferences, separated sources) read from a collection file
 function parseCollectionFile(text){
   const data=JSON.parse(text);
+  if(data.settings)_pendingSettings={...(_pendingSettings||{}),...data.settings};
   if(data.oaLookup)Object.assign(_oaLookup,data.oaLookup);
   const tag=Math.random().toString(36).slice(2,7);
   const recs=data.records||[];
@@ -876,10 +878,10 @@ function parseCollectionFile(text){
   return recs.map(r=>({...emptyRecord(),...r,_id:idMap.get(r._id),
     crLocal:(r.crLocal||[]).map(id=>idMap.get(id)).filter(Boolean)}));
 }
-function exportCollection(records){
+function exportCollection(records,settings){
   const ids=new Set(records.flatMap(r=>r.crOaIds||[]));
   const oaLookup={};for(const id of ids)if(_oaLookup[id])oaLookup[id]=_oaLookup[id];
-  const payload={format:COLLECTION_FORMAT,version:1,exportedAt:new Date().toISOString(),recordCount:records.length,records,oaLookup};
+  const payload={format:COLLECTION_FORMAT,version:1,exportedAt:new Date().toISOString(),recordCount:records.length,records,oaLookup,settings:settings||{}};
   const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
@@ -1107,7 +1109,8 @@ function nameKey(s){return stripDiacritics(String(s||"")).toLowerCase().replace(
 const caseRank=v=>isOneCase(v)?1:0;
 // the most frequent variant written in mixed case, else the most frequent one in nice case
 function bestVariant(m){const best=[...m.entries()].sort((x,y)=>caseRank(x[0])-caseRank(y[0])||y[1]-x[1]||y[0].length-x[0].length)[0][0];return niceCase(best);}
-function canonicalizeSources(records){
+function canonicalizeSources(records,splits){
+  const split=new Set(splits||[]);   // name keys the user separated (0.998): never joined via ISSN
   const parent=new Map();const add=x=>{if(!parent.has(x))parent.set(x,x);};
   const find=x=>{while(parent.get(x)!==x){parent.set(x,parent.get(parent.get(x)));x=parent.get(x);}return x;};
   const union=(a,b)=>{add(a);add(b);const ra=find(a),rb=find(b);if(ra!==rb)parent.set(rb,ra);};
@@ -1115,15 +1118,18 @@ function canonicalizeSources(records){
   // the records, and every database version of a merged record (so that "Sustainability (Switzerland)" from
   // Scopus and "SUSTAINABILITY" from WoS meet even when all their records were merged)
   const entries=records.flatMap(r=>[r,...(r._versions||[])]).filter(e=>e.so&&String(e.so).trim());
-  for(const e of entries){const k="n:"+nameKey(e.so);add(k);if(!noIssnLink(e))for(const i of e.sn||[])union(k,"i:"+i);}
+  for(const e of entries){const nk=nameKey(e.so),k="n:"+nk;add(k);if(!noIssnLink(e)&&!split.has(nk))for(const i of e.sn||[])union(k,"i:"+i);}
   const groups=new Map();
   for(const e of entries){const g=find("n:"+nameKey(e.so));if(!groups.has(g))groups.set(g,{names:new Map(),issn:new Set()});
     const G=groups.get(g);const nm=String(e.so).trim();G.names.set(nm,(G.names.get(nm)||0)+1);for(const i of e.sn||[])G.issn.add(i);}
   const canon=new Map(),variants=[],issnOf=new Map();
   for(const G of groups.values()){const best=bestVariant(G.names);for(const v of G.names.keys())canon.set(v,best);issnOf.set(best,[...G.issn].sort());
-    const others=[...G.names.keys()].filter(v=>v!==best);if(others.length)variants.push({name:best,variants:others,issn:[...G.issn].sort()});}
+    const others=[...G.names.keys()].filter(v=>v!==best);
+    if(others.length){const keys=new Map();for(const[v,n]of G.names){const k=nameKey(v);if(!keys.has(k))keys.set(k,{key:k,names:[],n:0});const x=keys.get(k);x.names.push(v);x.n+=n;}
+      variants.push({name:best,variants:others,issn:[...G.issn].sort(),keys:[...keys.values()].sort((a,b)=>b.n-a.n),bestKey:nameKey(best)});}}
+  const separated=[...split].map(k=>{const names=[...new Set(entries.filter(e=>nameKey(e.so)===k).map(e=>String(e.so).trim()))];return names.length?{key:k,name:canon.get(names[0])||names[0],names}:null;}).filter(Boolean);
   const out=records.map(r=>{const c=r.so&&canon.get(String(r.so).trim());return c&&c!==r.so?{...r,so:c}:r;});
-  return{records:out,variants,issnOf};
+  return{records:out,variants,issnOf,separated};
 }
 function canonicalizeOrgs(records){
   const groups=new Map();const addName=n=>{const k=nameKey(n);if(!k)return;if(!groups.has(k))groups.set(k,new Map());const g=groups.get(k);g.set(n,(g.get(n)||0)+1);};
@@ -1148,9 +1154,9 @@ function canonicalizeDocTypes(records){return records.map(r=>{const d=r.dt?sente
 
 /* ═══ AGGREGATOR ═══ */
 function counter(items){const m=new Map();for(const x of items)m.set(x,(m.get(x)||0)+1);return[...m.entries()].sort((a,b)=>b[1]-a[1]);}
-function aggregate(rawRecords){
+function aggregate(rawRecords,opts={}){
   const ca=canonicalizeAuthors(rawRecords),authorVariants=ca.variants;
-  const cs=canonicalizeSources(ca.records),sourceVariants=cs.variants;
+  const cs=canonicalizeSources(ca.records,opts.sourceSplits),sourceVariants=cs.variants,sourceSeparated=cs.separated;
   const records=canonicalizeDocTypes(canonicalizeOrgs(cs.records).records);
   const total=records.length,totalCitations=records.reduce((s,r)=>s+r.tc,0);
   const allAuthors=new Set(records.flatMap(r=>r.au)),allJournals=new Set(records.map(r=>r.so).filter(Boolean));
@@ -1191,7 +1197,7 @@ function aggregate(rawRecords){
     records.forEach((r,i)=>{for(const c of new Set(r.coNorm)){if(!m.has(c))m.set(c,{name:c,count:0,tlcs:0,tgcs:0});const e=m.get(c);e.count++;e.tlcs+=lcs.get(i)||0;e.tgcs+=r.tc||0;}});
     return[...m.values()].sort((a,b)=>b.count-a.count);})();
   const citedRefs=buildCitedRefsList(records,R);
-  return{summary:{total,totalCitations,totalAuthors:allAuthors.size,totalJournals:allJournals.size,avgCitations:total?+(totalCitations/total).toFixed(2):0,yearRange:years.length?`${Math.min(...years)}–${Math.max(...years)}`:"N/A",totalKeywords:allKW.size,avgPages:pages.length?+(pages.reduce((s,p)=>s+p,0)/pages.length).toFixed(1):0,totalCitedRefs:citedRefs.length},srcCounts:srcCounts.map(([n,c])=>({name:n,count:c})),topAuthors,topJournals,topWC,topSC,docTypes,pubByYear,pubByMonth,openAccess,topCountries,topOrgs,topKeywords,citeDist,topPapers,kwNetwork,coauthNetwork,histcite,citedRefs,records,countryStats,authorVariants,sourceVariants};
+  return{summary:{total,totalCitations,totalAuthors:allAuthors.size,totalJournals:allJournals.size,avgCitations:total?+(totalCitations/total).toFixed(2):0,yearRange:years.length?`${Math.min(...years)}–${Math.max(...years)}`:"N/A",totalKeywords:allKW.size,avgPages:pages.length?+(pages.reduce((s,p)=>s+p,0)/pages.length).toFixed(1):0,totalCitedRefs:citedRefs.length},srcCounts:srcCounts.map(([n,c])=>({name:n,count:c})),topAuthors,topJournals,topWC,topSC,docTypes,pubByYear,pubByMonth,openAccess,topCountries,topOrgs,topKeywords,citeDist,topPapers,kwNetwork,coauthNetwork,histcite,citedRefs,records,countryStats,authorVariants,sourceVariants,sourceSeparated};
 }
 
 /* ═══ ZIP ═══ */
@@ -2888,7 +2894,7 @@ function UploadScreen({onData,saved,onResume,onDiscard}){
   const handleDrop=useCallback(e=>{e.preventDefault();setDragging(false);if(e.dataTransfer.files.length)processFiles(e.dataTransfer.files);},[processFiles]);
   return(
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:40}}>
-      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.997</span></h1>
+      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.998</span></h1>
       <p style={{color:C.textDim,fontSize:14,marginTop:12,marginBottom:40,textAlign:"center",maxWidth:520,lineHeight:1.6}}>Bibliometric dashboard with local citation analysis and historiographs.<br/>Import from <span style={{color:SRC_COLORS.wos}}>Web of Science</span>, <span style={{color:SRC_COLORS.scopus}}>Scopus</span>, and <span style={{color:SRC_COLORS.openalex}}>OpenAlex</span> — or mix them.</p>
       {saved&&<div style={{width:"100%",maxWidth:560,marginBottom:20,background:C.card,border:`1px solid ${C.teal}55`,borderRadius:12,padding:"16px 20px",display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
         <div style={{flex:1,minWidth:220}}>
@@ -2944,12 +2950,8 @@ const TABS=[
   {id:"overview",label:"Overview"},
   {id:"preview",label:"Preview"},
   {id:"collection",label:"Collection"},
-  {id:"journals",label:"Sources & Authors"},
-  {id:"subjects",label:"Subject Map"},
-  {id:"keywords",label:"Keywords"},
   {id:"network",label:"Networks"},
   {id:"histcite",label:"Historiograph"},
-  {id:"papers",label:"Top Papers"},
   {id:"citedrefs",label:"Cited Refs"},
   {id:"comparison",label:"Comparison"},
   {id:"indicators",label:"Indicators"},
@@ -4305,16 +4307,43 @@ function RecordProvenance({r}){
   </div>);
 }
 
-function SourceVariantsCard({variants}){
-  const[all,setAll]=useState(false);if(!variants||!variants.length)return null;
-  const rows=[...variants].sort((a,b)=>b.variants.length-a.variants.length||a.name.localeCompare(b.name));const shown=all?rows:rows.slice(0,15);
+const OVERVIEW_VIEWS=[{id:"summary",l:"Summary"},{id:"sources",l:"Sources & Authors"},{id:"subjects",l:"Subject Map"},{id:"keywords",l:"Keywords"},{id:"papers",l:"Most Cited"}];
+function OverviewTab({render}){
+  const[sub,setSub]=useTabState("Overview.sub","summary");
+  return<div style={{display:"flex",flexDirection:"column",gap:18}}>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{OVERVIEW_VIEWS.map(v=><PillBtn key={v.id} active={sub===v.id} onClick={()=>setSub(v.id)}>{v.l}</PillBtn>)}</div>
+    {render(sub)}</div>;
+}
+function SourceVariantsCard({variants,separated}){
+  const ed=useContext(EditCtx);const[all,setAll]=useState(false);const[onlyIssn,setOnlyIssn]=useState(true);
+  if((!variants||!variants.length)&&!(separated&&separated.length))return null;
+  const byIssn=v=>v.keys&&v.keys.length>1;
+  const rows=[...(variants||[])].filter(v=>!onlyIssn||byIssn(v)).sort((a,b)=>(byIssn(b)-byIssn(a))||b.variants.length-a.variants.length||a.name.localeCompare(b.name));
+  const shown=all?rows:rows.slice(0,25);
+  const small={...btnBase,background:"transparent",border:`1px solid ${C.border}`,fontSize:10,padding:"2px 8px"};
+  const th={textAlign:"left",fontSize:10,fontFamily:mono,color:C.textDim,fontWeight:500,padding:"4px 10px 6px 0",textTransform:"uppercase",letterSpacing:1};
+  const td={padding:"6px 10px 6px 0",borderTop:`1px solid ${C.border}`,verticalAlign:"top"};
+  const nIssn=(variants||[]).filter(byIssn).length;
   return<Card><SectionTitle icon="🔗">Source names merged</SectionTitle>
-    <Note>Records are joined into one source by ISSN (print and electronic) and by the same name regardless of case and punctuation; proceedings and book chapters only by name. The name shown is the most frequent one written in mixed case, otherwise the capitalised form.</Note>
-    <table style={{borderCollapse:"collapse",width:"100%",fontSize:11.5}}><thead><tr>{["Shown as","ISSN","Also written as"].map(h=><th key={h} style={{textAlign:"left",fontSize:10,fontFamily:mono,color:C.textDim,fontWeight:500,padding:"4px 10px 6px 0",textTransform:"uppercase",letterSpacing:1}}>{h}</th>)}</tr></thead>
-      <tbody>{shown.map((v,k)=><tr key={k}><td style={{padding:"5px 10px 5px 0",borderTop:`1px solid ${C.border}`,color:C.textBright}}>{v.name}</td>
-        <td style={{padding:"5px 10px 5px 0",borderTop:`1px solid ${C.border}`,fontFamily:mono,color:C.textDim,whiteSpace:"nowrap"}}>{v.issn.join(", ")||"–"}</td>
-        <td style={{padding:"5px 0",borderTop:`1px solid ${C.border}`,color:C.text}}>{v.variants.join(" · ")}</td></tr>)}</tbody></table>
-    {rows.length>15&&<button onClick={()=>setAll(a=>!a)} style={{...btnBase,background:"transparent",border:`1px solid ${C.border}`,color:C.accent,marginTop:10}}>{all?"Show fewer":`Show all ${rows.length}`}</button>}
+    <Note>Records are joined into one source by ISSN (print and electronic) and by the same name regardless of case and punctuation; proceedings and book chapters only by name. The name shown is the most frequent one written in mixed case, otherwise the capitalised form. If two journals were joined wrongly through an ISSN, click <b>Separate</b> on a name: it is then kept apart (joined only with its own spelling variants) and all statistics are recomputed.</Note>
+    <div style={{display:"flex",gap:8,margin:"4px 0 10px",alignItems:"center",flexWrap:"wrap"}}>
+      <PillBtn active={onlyIssn} onClick={()=>setOnlyIssn(true)} style={{fontSize:10}}>Different names joined by ISSN ({nIssn})</PillBtn>
+      <PillBtn active={!onlyIssn} onClick={()=>setOnlyIssn(false)} style={{fontSize:10}}>All merged sources ({(variants||[]).length})</PillBtn></div>
+    {rows.length===0?<div style={{fontSize:11.5,color:C.textDim}}>None.</div>:
+    <table style={{borderCollapse:"collapse",width:"100%",fontSize:11.5}}><thead><tr>{["Shown as","ISSN","Names in the group (records)"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
+      <tbody>{shown.map((v,k)=><tr key={k}><td style={{...td,color:C.textBright,width:"28%"}}>{v.name}</td>
+        <td style={{...td,fontFamily:mono,color:C.textDim,whiteSpace:"nowrap"}}>{v.issn.join(", ")||"–"}</td>
+        <td style={{...td,paddingRight:0}}>{(v.keys||[{key:"",names:v.variants,n:0}]).map(g=><div key={g.key} style={{display:"flex",gap:8,alignItems:"baseline",padding:"2px 0"}}>
+          <span style={{flex:1,color:C.text}}>{g.names.join(" · ")}{g.n?<span style={{color:C.textDim,fontFamily:mono,fontSize:10}}> ({g.n})</span>:null}</span>
+          {byIssn(v)&&ed&&<button onClick={()=>ed.setSourceSplit(g.key,true)} style={{...small,color:C.rose}} title="Keep this name apart from the others in the group">Separate</button>}
+        </div>)}</td></tr>)}</tbody></table>}
+    {rows.length>25&&<button onClick={()=>setAll(a=>!a)} style={{...btnBase,background:"transparent",border:`1px solid ${C.border}`,color:C.accent,marginTop:10}}>{all?"Show fewer":`Show all ${rows.length}`}</button>}
+    {separated&&separated.length>0&&<div style={{marginTop:16}}>
+      <div style={{...th,padding:"0 0 6px"}}>Separated by you ({separated.length})</div>
+      {separated.map(x=><div key={x.key} style={{display:"flex",gap:8,alignItems:"baseline",fontSize:11.5,padding:"3px 0",borderTop:`1px solid ${C.border}`}}>
+        <span style={{flex:1,color:C.text}}>{x.names.join(" · ")}</span>
+        {ed&&<button onClick={()=>ed.setSourceSplit(x.key,false)} style={{...small,color:C.accent}}>Join again</button>}</div>)}
+    </div>}
   </Card>;
 }
 function Dashboard({records,D,fileCount,fileLog,onReset,tab,setTab,focus,onFocusDone,saveState,onExport,onExportWos,themeBtn}){
@@ -4327,7 +4356,7 @@ function Dashboard({records,D,fileCount,fileLog,onReset,tab,setTab,focus,onFocus
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>
       <div style={{padding:"32px 36px 20px",borderBottom:`1px solid ${C.border}`,background:`linear-gradient(180deg,${C.cardHover} 0%,${C.bg} 100%)`}}>
         <div style={{display:"flex",alignItems:"baseline",gap:16,flexWrap:"wrap"}}>
-          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.997</span></h1>
+          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.998</span></h1>
           <span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>{recordCount.toLocaleString()} records · {fileCount} file{fileCount>1?"s":""} · {D.summary.yearRange}</span>
           <SourceBadges srcCounts={D.srcCounts} onClick={s=>openSet(`Records from ${SRC_LABELS[s]||s}`,D.records.map((r,i)=>srcsOf(r).includes(s)?i:-1).filter(i=>i>=0))}/>
           <span style={{marginLeft:"auto",fontSize:10,fontFamily:mono,color:saveState==="error"?C.rose:C.textDim}} title="The collection, including your additions, edits and removals, is kept in this browser">
@@ -4355,21 +4384,21 @@ function Dashboard({records,D,fileCount,fileLog,onReset,tab,setTab,focus,onFocus
         </div>
       </div>
       <div style={{padding:"28px 36px 48px",maxWidth:1200,margin:"0 auto"}}>
-        {tab==="overview"&&(<div style={{display:"flex",flexDirection:"column",gap:24}}>
+        {tab==="overview"&&<OverviewTab render={sub=>sub==="summary"?(<div style={{display:"flex",flexDirection:"column",gap:24}}>
           <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:24}}>{hasMultiYear?<Card><SectionTitle icon="📅">Publications by Year</SectionTitle><YearChart data={D.pubByYear}/></Card>:null}<Card><SectionTitle icon="📊">Citation Distribution</SectionTitle><CitationHist data={D.citeDist}/></Card></div>
           <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:24}}><Card><SectionTitle icon="🌍">Publications by Country</SectionTitle><WorldMap stats={D.countryStats} fallback={<HBarChart data={D.topCountries.slice(0,15)} color={C.teal} labelWidth={120}/>}/></Card><Card><SectionTitle icon="📰">Document Types</SectionTitle><div style={{display:"flex",gap:20,alignItems:"center"}}><DonutChart data={D.docTypes} width={200} height={200}/><div style={{display:"flex",flexDirection:"column",gap:6}}>{D.docTypes.map((d,i)=>(<div key={i} style={{display:"flex",alignItems:"center",gap:8,fontSize:12}}><div style={{width:10,height:10,borderRadius:2,background:PAL[i],opacity:.8}}/><span style={{color:C.text}}>{d.name}</span><span style={{color:C.textDim,fontFamily:mono,marginLeft:"auto"}}>{d.count}</span></div>))}</div></div></Card></div>
           <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:24}}><Card><SectionTitle icon="🏛️">Top Institutions</SectionTitle><HBarChart data={D.topOrgs.slice(0,15)} color={C.purple} labelWidth={230} maxChars={36}/></Card><Card><SectionTitle icon="🔓">Open Access</SectionTitle><div style={{display:"flex",flexDirection:"column",gap:8}}>{D.openAccess.map((d,i)=>{const mx=D.openAccess[0]?.count||1;return(<div key={i}><div style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:3}}><span style={{color:C.text}}>{d.name}</span><span style={{color:C.textDim,fontFamily:mono}}>{d.count}</span></div><div style={{height:8,background:C.bg,borderRadius:4,overflow:"hidden"}}><div style={{width:`${(d.count/mx)*100}%`,height:"100%",borderRadius:4,background:PAL[i],opacity:.7}}/></div></div>);})}</div></Card></div>
-        </div>)}
+</div>)
+          :sub==="sources"?(<div style={{display:"flex",flexDirection:"column",gap:24}}><div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:24}}><Card><SectionTitle icon="📚">Top Journals</SectionTitle><HBarChart data={D.topJournals} maxItems={20} color={C.accent} labelWidth={200}/></Card><Card><SectionTitle icon="👤">Most Prolific Authors</SectionTitle><HBarChart data={D.topAuthors} maxItems={20} color={C.teal} labelWidth={140}/></Card><Card style={{gridColumn:"1/-1"}}><SectionTitle icon="🏛️">Top Organizations</SectionTitle><HBarChart data={D.topOrgs} maxItems={20} color={C.purple} labelWidth={200}/></Card></div></div>)
+          :sub==="subjects"?(<div style={{display:"flex",flexDirection:"column",gap:24}}><Card><SectionTitle icon="🗺️">Categories / Topics — Treemap</SectionTitle><Treemap data={D.topWC}/></Card><Card><SectionTitle icon="🔬">Research Areas</SectionTitle><HBarChart data={D.topSC} maxItems={20} color={C.green} labelWidth={220}/></Card></div>)
+          :sub==="keywords"?(<div style={{display:"flex",flexDirection:"column",gap:24}}><Card><SectionTitle icon="💬">Keyword Cloud</SectionTitle><KeywordCloud keywords={D.topKeywords}/></Card><Card><SectionTitle icon="🔑">Top Keywords</SectionTitle><HBarChart data={D.topKeywords.slice(0,30)} maxItems={30} color={C.orange} labelWidth={180}/></Card></div>)
+          :(<Card><SectionTitle icon="🏆">Most Cited Publications</SectionTitle><TopPapers papers={D.topPapers}/></Card>)}/>}
 
-        {tab==="preview"&&<SourcesPanel D={D} fileLog={fileLog} openSet={openSet}/>}
+        {tab==="preview"&&<div style={{display:"flex",flexDirection:"column",gap:24}}><SourcesPanel D={D} fileLog={fileLog} openSet={openSet}/><SourceVariantsCard variants={D.sourceVariants} separated={D.sourceSeparated}/></div>}
         {tab==="collection"&&<CollectionPanel D={D} focus={focus} onFocusDone={onFocusDone}/>}
 
-        {tab==="journals"&&(<div style={{display:"flex",flexDirection:"column",gap:24}}><div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:24}}><Card><SectionTitle icon="📚">Top Journals</SectionTitle><HBarChart data={D.topJournals} maxItems={20} color={C.accent} labelWidth={200}/></Card><Card><SectionTitle icon="👤">Most Prolific Authors</SectionTitle><HBarChart data={D.topAuthors} maxItems={20} color={C.teal} labelWidth={140}/></Card><Card style={{gridColumn:"1/-1"}}><SectionTitle icon="🏛️">Top Organizations</SectionTitle><HBarChart data={D.topOrgs} maxItems={20} color={C.purple} labelWidth={200}/></Card></div><SourceVariantsCard variants={D.sourceVariants}/></div>)}
-        {tab==="subjects"&&(<div style={{display:"flex",flexDirection:"column",gap:24}}><Card><SectionTitle icon="🗺️">Categories / Topics — Treemap</SectionTitle><Treemap data={D.topWC}/></Card><Card><SectionTitle icon="🔬">Research Areas</SectionTitle><HBarChart data={D.topSC} maxItems={20} color={C.green} labelWidth={220}/></Card></div>)}
-        {tab==="keywords"&&(<div style={{display:"flex",flexDirection:"column",gap:24}}><Card><SectionTitle icon="💬">Keyword Cloud</SectionTitle><KeywordCloud keywords={D.topKeywords}/></Card><Card><SectionTitle icon="🔑">Top Keywords</SectionTitle><HBarChart data={D.topKeywords.slice(0,30)} maxItems={30} color={C.orange} labelWidth={180}/></Card></div>)}
         {tab==="network"&&<NetworkPanel records={D.records}/>}
         {tab==="histcite"&&<HistCitePanel hc={hc} records={D.records}/>}
-        {tab==="papers"&&(<Card><SectionTitle icon="🏆">Most Cited Publications</SectionTitle><TopPapers papers={D.topPapers}/></Card>)}
         {tab==="citedrefs"&&<CitedRefsPanel D={D}/>}
         {tab==="comparison"&&<ComparisonPanel D={D}/>}
         {tab==="indicators"&&<IndicatorsPanel D={D}/>}
@@ -4398,7 +4427,7 @@ export default function App(){
   const removedRef=useRef(removed);removedRef.current=removed;
 
   // Every change to the record set recomputes all statistics
-  const D=useMemo(()=>records?{...aggregate(records),dedupStats:meta.dedupStats}:null,[records,meta.dedupStats]);
+  const D=useMemo(()=>records?{...aggregate(records,{sourceSplits:meta.sourceSplits}),dedupStats:meta.dedupStats}:null,[records,meta.dedupStats,meta.sourceSplits]);
 
   const refreshSaved=useCallback(()=>{idbGet("meta").then(m=>setSaved(m||null)).catch(()=>setSaved(null));},[]);
   useEffect(()=>{refreshSaved();},[refreshSaved]);
@@ -4421,7 +4450,8 @@ export default function App(){
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),7000);return()=>clearTimeout(t);},[toast]);
 
   const handleData=useCallback(({records:recs,dedupStats,files,fileLog})=>{
-    _tabState.clear();setRecords(ensureIds(recs));setRemoved([]);setMeta({files,dedupStats,fileLog:fileLog||[],mergePrefs:{}});setTab("overview");
+    _tabState.clear();setRecords(ensureIds(recs));setRemoved([]);const st=_pendingSettings||{};_pendingSettings=null;
+    setMeta({files,dedupStats,fileLog:fileLog||[],mergePrefs:st.mergePrefs||{},sourceSplits:st.sourceSplits||[]});setTab("overview");
     idbSet("oaLookup",_oaLookup).catch(()=>{});
   },[]);
   const handleResume=useCallback(async()=>{
@@ -4462,10 +4492,14 @@ export default function App(){
     setMergePref:(g,src)=>{const mp={...(metaRef.current.mergePrefs||{})};if(!src||src==="auto")delete mp[g];else mp[g]=src;
       setMeta(m=>({...m,mergePrefs:mp}));setRecords(rs=>rs.map(r=>r._versions?applyFieldChoice(r,mp):r));
       setToast({msg:"Merged records updated — statistics recomputed"});},
+    // source names the user separated from an ISSN/name group (0.998)
+    sourceSplits:meta.sourceSplits||[],
+    setSourceSplit:(key,on)=>{setMeta(m=>{const cur=new Set(m.sourceSplits||[]);on?cur.add(key):cur.delete(key);return{...m,sourceSplits:[...cur]};});
+      setToast({msg:on?"Source separated — statistics recomputed":"Source joined again — statistics recomputed"});},
     // … or for one record; choice null follows the collection setting
     setPick:(id,g,choice)=>{setRecords(rs=>rs.map(r=>{if(r._id!==id)return r;const pk={...(r._pick||{})};if(choice==null)delete pk[g];else pk[g]=choice;
       return applyFieldChoice({...r,_pick:pk},metaRef.current.mergePrefs);}));setToast({msg:"Record updated — statistics recomputed"});},
-  }),[removed,restoreRecord,meta.mergePrefs]);
+  }),[removed,restoreRecord,meta.mergePrefs,meta.sourceSplits]);
 
   const saveRecord=useCallback(rec=>{
     const isNew=!editing?.base;
@@ -4483,7 +4517,7 @@ export default function App(){
   if(!D)return<div><div style={{position:"fixed",top:12,right:16,zIndex:10}}>{themeBtn}</div><UploadScreen onData={handleData} saved={saved} onResume={handleResume} onDiscard={handleDiscard}/></div>;
   return(<EditCtx.Provider value={edit}>
     <Dashboard themeBtn={themeBtn} records={records} D={D} fileCount={meta.files} fileLog={meta.fileLog} onReset={handleReset} tab={tab} setTab={setTab}
-      focus={focus} onFocusDone={()=>setFocus(null)} saveState={saveState} onExport={()=>exportCollection(records)}
+      focus={focus} onFocusDone={()=>setFocus(null)} saveState={saveState} onExport={()=>exportCollection(records,{mergePrefs:meta.mergePrefs||{},sourceSplits:meta.sourceSplits||[]})}
       onExportWos={()=>{exportWos(records);setToast({msg:`Exported ${records.length.toLocaleString()} records in Web of Science format`});}}/>
     <footer style={{maxWidth:1200,margin:"0 auto",padding:"8px 36px 40px"}}>
       <details style={{fontSize:11,color:C.textDim,lineHeight:1.6}}>

@@ -1,4 +1,4 @@
-# BiblioScope 0.997 – Student Manual
+# BiblioScope 0.998 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -67,7 +67,7 @@ Tips:
 3. After loading, the header shows the number of records, files, the year range and the number of records per database (a merged record counts for each database it comes from). Click a database to list its records.
 4. The *Preview* tab shows the box *Sources, files and merged records*: records per database, only there and also in other databases, all combinations, the files read and the deduplication. Every number can be clicked.
 
-**Harmonised names.** Journals are joined into one entry per journal by ISSN (print and electronic) and by the same name regardless of case and punctuation; the variants that were joined are listed under *Sources & Authors* → *Source names merged*. Journals, organisations and document types that a database gives in capitals only (or lower case only) are shown with capital initials, and OpenAlex language codes ("en", "zh") are shown as language names.
+**Harmonised names.** Journals are joined into one entry per journal by ISSN (print and electronic) and by the same name regardless of case and punctuation; the variants that were joined are listed in *Preview* → *Source names merged*. If two different journals were joined through an ISSN, click *Separate* next to one name; it is then kept apart and all statistics are recomputed. *Join again* undoes this. The choice is saved with the collection. Journals, organisations and document types that a database gives in capitals only (or lower case only) are shown with capital initials, and OpenAlex language codes ("en", "zh") are shown as language names.
 
 **Merged records.** When the same publication is in several databases, the records are merged. Automatically, each field takes the most complete value, with Web of Science before Scopus before OpenAlex when they are equally complete; keywords, subject categories and organisations are combined from all versions. In the record view, *Show what each database holds* shows what each database has (title, authors, addresses and countries, source, abstract, keywords, funding, open access, citations, number of references) and where they differ. *Use* takes one database's value for that record. Under *Take from* in *Preview* a database is chosen per group of fields for the whole collection, e.g. addresses from Web of Science; records without that value keep the automatic one. A choice for one record comes before the collection's choice, and your own edit (*Edit*) is not overwritten. References are never switched, as their format and matching depend on the database. Report in your method section if you changed the automatic choices.
 
@@ -79,20 +79,16 @@ Tips:
 
 | Tab | What it shows |
 |---|---|
-| **Overview** | Key figures, publications per year, document types, citation distribution and a world map of publications by country. |
-| **Preview** | Sources, files and merged records: records per database and combinations, files read, deduplication and a choice of database per field. |
+| **Overview** | An overview in five parts: *Summary* (key figures, publications per year, document types, citation distribution, world map), *Sources & Authors* (most productive journals, authors, institutions and countries), *Subject Map* (subject categories and research areas), *Keywords* (keyword cloud and most frequent keywords) and *Most Cited* (most cited publications, with a ↗ link). |
+| **Preview** | Sources, files and merged records: records per database and combinations, files read, deduplication and a choice of database per field; journal names that were joined, with the option to separate them. |
 | **Collection** | The records as a list. Filter, sort, open a record, add or edit records. Statistics by author, journal, year, document type, language, affiliation and country. |
-| **Sources & Authors** | Most productive journals, authors, institutions and countries. |
-| **Subject Map** | Subject categories and research areas as a treemap. |
-| **Keywords** | Keyword cloud and the most frequent keywords. |
 | **Networks** | Science maps (section 5). |
 | **Historiograph** | How the publications in the collection cite each other over time (section 6). |
-| **Top Papers** | The most cited publications, each with a link (↗) to the DOI or database record. |
 | **Cited Refs** | All cited references, how often they are cited in the collection, and whether they are part of the collection. Click the number under *Recs* to see which records cite the reference. Each reference has a link to its DOI (↗ DOI) or, without a DOI, a Crossref lookup and a Google Scholar search (see below). |
 | **Comparison** | Two organisations, affiliations with subdivision (department), countries, authors, open access statuses, sectors, funders, funder types, SDGs or year intervals side by side (*Side A* and *Side B*). *Show: Numbers / Shares* switches between counts and values relative to each side's size (shares of its publications or cited references, averages per publication), which is fairer when the sides differ in size. |
 | **Indicators** | Open access, Agenda 2030 (SDGs), sectors of the authors' organisations, funders and funder types, and citation indicators (incl. FWCI and RCR where available) by group (section 7). |
 
-Click a record anywhere to open its details. The **↗** link next to a title (in *Collection*, *Top Papers* and the record view) opens the DOI, or the Web of Science, Scopus or OpenAlex record when there is no DOI; as a last resort it searches Google Scholar.
+Click a record anywhere to open its details. The **↗** link next to a title (in *Collection*, *Overview → Most Cited* and the record view) opens the DOI, or the Web of Science, Scopus or OpenAlex record when there is no DOI; as a last resort it searches Google Scholar.
 
 **Finding cited works without a DOI.** Many cited references, especially books and older articles, have no DOI in the export. In *Cited Refs*, click **🔍 Find DOI** next to a reference, or **🔍 Find DOIs on this page** for up to 50 at a time. BiblioScope asks Crossref (internet needed) and marks a DOI as *found* only when the first author and the year match, together with the volume or page, or, for books, the words of the abbreviated title. Otherwise it shows the candidates and which details matched, so you can judge for yourself. **Scholar** opens a Google Scholar search for the reference. Found DOIs are kept only while the page is open and are not yet used in the analyses.
 
@@ -309,7 +305,7 @@ Report at least: database(s), search string and date, number of records before a
 
 ## 11. Exercises
 
-**Exercise 1 – Describe a field.** Export 300–1,000 records on a topic of your choice from one database. Use *Overview*, *Sources & Authors* and *Keywords* to write a half-page description: growth over time, central journals, productive countries and dominant themes.
+**Exercise 1 – Describe a field.** Export 300–1,000 records on a topic of your choice from one database. Use *Overview* (*Summary*, *Sources & Authors* and *Keywords*) to write a half-page description: growth over time, central journals, productive countries and dominant themes.
 
 **Exercise 2 – Find the intellectual base.** In *Networks*, choose *Co-citation*, unit *Document*, and raise *Min. documents* until 30–80 nodes remain. Use the VOS-inspired layout. Which clusters do you get? Open some of the cited works in each cluster and give each cluster a name. Then change *Cluster resolution* to 0.5 and 2. Which clusters are stable?
 
@@ -360,6 +356,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.997) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.998) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

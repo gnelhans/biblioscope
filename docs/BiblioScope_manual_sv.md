@@ -1,4 +1,4 @@
-# BiblioScope 0.997 – Instruktionsbok för studenter
+# BiblioScope 0.998 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -68,7 +68,7 @@ Tips:
 3. Efter inläsningen visar sidhuvudet antal poster, antal filer, årsintervall och antal poster per databas (en sammanslagen post räknas för varje databas den kommer från). Klicka på en databas för att lista dess poster.
 4. Fliken *Preview* visar rutan *Sources, files and merged records*: poster per databas, bara därifrån och även i andra databaser, alla kombinationer, de inlästa filerna och dubblettkontrollen. Alla tal är klickbara.
 
-**Harmoniserade namn.** Tidskrifter slås ihop till en post per tidskrift via ISSN (tryckt och elektroniskt) och via samma namn oavsett versaler och skiljetecken; vilka varianter som slagits ihop visas under *Sources & Authors* → *Source names merged*. Tidskrifter, organisationer och dokumenttyper som en databas bara anger med versaler (eller gemener) visas med versal begynnelsebokstav, och språkkoder från OpenAlex ("en", "zh") visas som språknamn.
+**Harmoniserade namn.** Tidskrifter slås ihop till en post per tidskrift via ISSN (tryckt och elektroniskt) och via samma namn oavsett versaler och skiljetecken; vilka varianter som slagits ihop visas i *Preview* → *Source names merged*. Har två olika tidskrifter slagits ihop via ett ISSN, klicka *Separate* vid det ena namnet; det hålls då isär och all statistik räknas om. *Join again* ångrar. Valet sparas med samlingen. Tidskrifter, organisationer och dokumenttyper som en databas bara anger med versaler (eller gemener) visas med versal begynnelsebokstav, och språkkoder från OpenAlex ("en", "zh") visas som språknamn.
 
 **Sammanslagna poster.** När samma publikation finns i flera databaser slås posterna ihop. Automatiskt tas för varje fält det mest fullständiga värdet, med Web of Science före Scopus före OpenAlex när de är lika fullständiga; nyckelord, ämneskategorier och organisationer slås samman från alla versioner. I postvisningen visar *Show what each database holds* vad varje databas har (titel, författare, adresser och länder, källa, abstract, nyckelord, finansiering, öppen tillgång, citeringar, antal referenser) och var de skiljer sig. *Use* tar en databas värde för just den posten. Under *Take from* i *Preview* väljs databas per fältgrupp för hela samlingen, t.ex. adresser från Web of Science; poster utan det värdet behåller det automatiska. Ett val för en enskild post går före samlingens val, och en egen ändring (*Edit*) skrivs inte över. Referenserna byts aldrig, eftersom formatet och matchningen beror på databasen. Redovisa i metodbeskrivningen om du har ändrat de automatiska valen.
 
@@ -80,20 +80,16 @@ Tips:
 
 | Flik | Visar |
 |---|---|
-| **Overview** | Nyckeltal, publikationer per år, dokumenttyper, citeringsfördelning och världskarta över publikationer per land. |
-| **Preview** | Källor, filer och sammanslagna poster: poster per databas och kombinationer, inlästa filer, dubblettkontroll och val av databas per fält. |
+| **Overview** | Översikt i fem delar: *Summary* (nyckeltal, publikationer per år, dokumenttyper, citeringsfördelning, världskarta), *Sources & Authors* (mest produktiva tidskrifter, författare, institutioner och länder), *Subject Map* (ämneskategorier och forskningsområden), *Keywords* (nyckelordsmoln och vanligaste nyckelord) och *Most Cited* (mest citerade publikationer, med länk ↗). |
+| **Preview** | Källor, filer och sammanslagna poster: poster per databas och kombinationer, inlästa filer, dubblettkontroll och val av databas per fält; tidskriftsnamn som slagits ihop, med möjlighet att separera dem. |
 | **Collection** | Posterna som lista. Filtrera, sortera, öppna en post, lägg till eller redigera poster. Statistik per författare, tidskrift, år, dokumenttyp, språk, affiliation och land. |
-| **Sources & Authors** | De mest produktiva tidskrifterna, författarna, institutionerna och länderna. |
-| **Subject Map** | Ämneskategorier och forskningsområden som treemap. |
-| **Keywords** | Nyckelordsmoln och de vanligaste nyckelorden. |
 | **Networks** | Vetenskapskartor (avsnitt 5). |
 | **Historiograph** | Hur publikationerna i samlingen citerar varandra över tid (avsnitt 6). |
-| **Top Papers** | De mest citerade publikationerna, var och en med en länk (↗) till DOI eller databasposten. |
 | **Cited Refs** | Alla citerade referenser, hur ofta de citeras i samlingen och om de själva ingår i samlingen. Klicka på siffran under *Recs* för att se vilka poster som citerar referensen. Varje referens har en länk till sin DOI (↗ DOI) eller, utan DOI, en sökning i Crossref och Google Scholar (se nedan). |
 | **Comparison** | Två organisationer, affiliationer med avdelning (*Affiliations with Subdivision*), länder, författare, OA-status, sektorer, finansiärer, finansiärstyper, SDG eller årsintervall sida vid sida (*Side A* och *Side B*). *Show: Numbers / Shares* växlar mellan antal och värden i förhållande till varje sidas storlek (andel av dess publikationer eller citerade referenser, genomsnitt per publikation), vilket är rättvisare när sidorna är olika stora. |
 | **Indicators** | Öppen tillgång, Agenda 2030 (SDG), författarorganisationernas sektorer, finansiärer och finansiärstyper samt citeringsindikatorer (även FWCI och RCR där de finns) per grupp (avsnitt 7). |
 
-Klicka på en post var som helst för att öppna dess detaljer. Länken **↗** bredvid en titel (i *Collection*, *Top Papers* och postvisningen) öppnar DOI, eller posten i Web of Science, Scopus eller OpenAlex om DOI saknas; i sista hand en sökning i Google Scholar.
+Klicka på en post var som helst för att öppna dess detaljer. Länken **↗** bredvid en titel (i *Collection*, *Overview → Most Cited* och postvisningen) öppnar DOI, eller posten i Web of Science, Scopus eller OpenAlex om DOI saknas; i sista hand en sökning i Google Scholar.
 
 **Hitta citerade verk utan DOI.** Många citerade referenser, särskilt böcker och äldre artiklar, saknar DOI i exporten. Klicka på **🔍 Find DOI** vid en referens i *Cited Refs*, eller på **🔍 Find DOIs on this page** för upp till 50 åt gången. BiblioScope frågar Crossref (kräver internet) och markerar en DOI som *found* bara när förstaförfattare och år stämmer, tillsammans med volym eller sida, eller för böcker orden i den förkortade titeln. Annars visas kandidaterna och vilka uppgifter som stämde, så att du kan bedöma själv. **Scholar** öppnar en sökning i Google Scholar. Funna DOI:er sparas bara medan sidan är öppen och används ännu inte i analyserna.
 
@@ -310,7 +306,7 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 ## 11. Övningar
 
-**Övning 1 – Beskriv ett fält.** Exportera 300–1 000 poster om ett valfritt ämne från en databas. Använd *Overview*, *Sources & Authors* och *Keywords* och skriv en halvsidas beskrivning: tillväxt över tid, centrala tidskrifter, produktiva länder och dominerande teman.
+**Övning 1 – Beskriv ett fält.** Exportera 300–1 000 poster om ett valfritt ämne från en databas. Använd *Overview* (*Summary*, *Sources & Authors* och *Keywords*) och skriv en halvsidas beskrivning: tillväxt över tid, centrala tidskrifter, produktiva länder och dominerande teman.
 
 **Övning 2 – Hitta den intellektuella basen.** Välj *Co-citation* i *Networks*, enhet *Document*, och höj *Min. documents* tills 30–80 noder återstår. Använd den VOS-inspirerade layouten. Vilka kluster får du? Öppna några av de citerade verken i varje kluster och ge klustren namn. Ändra sedan *Cluster resolution* till 0,5 och 2. Vilka kluster är stabila?
 
@@ -361,6 +357,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.997) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.998) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

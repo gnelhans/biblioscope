@@ -1,5 +1,11 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.998 (2026-12-21)
+
+- Färre flikar: *Sources & Authors*, *Subject Map*, *Keywords* och *Top Papers* (nu *Most Cited*) är delvyer i *Overview*. Kvar som flikar: Overview, Preview, Collection, Networks, Historiograph, Cited Refs, Comparison, Indicators.
+- *Source names merged* ligger i *Preview*. Förval: bara grupper där olika namn kopplats via ISSN; *All merged sources* visar även stavningsvarianter.
+- *Separate* håller ett tidskriftsnamn isär från övriga i gruppen (det kopplas då inte via ISSN), *Join again* ångrar. Valen sparas i webbläsaren och i samlingsfilen (`settings`), liksom valen av databas per fält.
+
 ## Version 0.997 (2026-12-21) och Open Sources Augmenter 2.2
 
 **BiblioScope**

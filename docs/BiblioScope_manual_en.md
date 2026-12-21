@@ -1,4 +1,4 @@
-# BiblioScope 0.996 – Student Manual
+# BiblioScope 0.997 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -101,6 +101,8 @@ Click a record anywhere to open its details. The **↗** link next to a title (i
 ---
 
 ## 5. Networks: building a science map
+The settings in the tabs (analysis, unit, thresholds, sorting and the like) are kept when you switch tabs and come back. They are reset when a new data set is loaded.
+
 
 The *Networks* tab builds a network in five steps: choose an analysis, choose a unit, set thresholds, choose a layout and adjust the clustering.
 
@@ -194,6 +196,7 @@ Choose which publications to show (*Top GCS*, *Top LCS*, *Top Linked*, *Top Page
 **Citation flows between authors, journals, countries and institutions.** Under *View* you can also show how citations flow between *Authors*, *Journals*, *Countries*, *Institutions* and *Institutions with Subdivision* (department). Each node is a unit, and each arrow shows how many records of one unit cite records of another. Citations within the same unit are not drawn. *Top N* sets how many units are shown. Institutions are read from the address field in the same way as in *Networks*.
 
 - **Click a node** to list, below the network, every citation behind it: *Cited by (incoming)* shows citations to the unit, *Citing (outgoing)* citations from it. Rows marked *within* are citations between two records of the same unit.
+- *⬇ CSV* above the table saves the citations as a file, with author, year, title, source and DOI of the citing and the cited record.
 - **Click an arrow** to list the citations from one unit to the other.
 - Each row shows the units on both sides, the **citing record** and the **cited record**, each with its LCS, GCS, LCR and CR and a ↗ link to the DOI or database record. Click a title to open the full record on top of the page (references, LCS and so on); close it with *✕ Close* or Esc, and the network and table are as you left them. Click the background of the network to clear the selection.
 - When two units cite each other, the two arrows are drawn side by side so that each can be clicked.
@@ -221,6 +224,8 @@ The publications are grouped into clusters by who cites whom within the collecti
 Below the graph, a card for each cluster gives its size, years, the number of citations within the cluster and from other clusters, its most characteristic keywords, and its three **key records**, ranked by the measure chosen under *Filter* (SPC for *Main path*). Click a card to show only that cluster; click a title to open the record.
 
 A practical way to find the most relevant studies: look at the cluster cards with *Top LCS* (most cited within the collection), then *Top PageRank* (cited by publications that are themselves cited) and *Top SPC* (on many citation paths); publications that recur are central to the collection. Then show one cluster at a time with *Main path* to follow how that line of work developed. Name a cluster only after reading some of its publications.
+*⬇ Clusters (CSV)* and *⬇ Key records (CSV)* save the cluster cards and the key records as files.
+
 
 ### 6.3 Record metrics
 
@@ -355,6 +360,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.996) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.997) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

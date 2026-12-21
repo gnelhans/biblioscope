@@ -1006,7 +1006,7 @@ function buildCitedRefsList(records,R=makeRefResolver(records)){
         const doi=normalizeDoi(m.doi);
         ref={display:`${author||"[Anonymous]"}, ${year||"n.d."}, ${title}${source?", "+source:""}${doi?", DOI "+doi:""}`,author,year,source,doi,rich:true};
       }else if(localIdx!=null)ref=fromLocal(localIdx);
-      else ref={display:refId,author:"",year:0,source:"",doi:"",rich:false};
+      else ref={display:`${String(refId).replace(/^https?:\/\/(www\.)?openalex\.org\//i,"")} (OpenAlex, not resolved)`,author:"",year:0,source:"",doi:"",rich:false};
       add(ci,{...ref,localIdx,rawKey:refId});
     }
     for(const id of r.crLocal||[]){
@@ -1321,6 +1321,18 @@ function exportWos(records){
   return text;
 }
 
+
+/* ═══ TAB SETTINGS KEPT BETWEEN TAB SWITCHES (0.997) ═══
+   A tab's panel is unmounted when another tab is opened. Its settings (analysis,
+   unit, thresholds, sorting…) are kept here and restored when the tab is opened
+   again; they are cleared when a new data set is loaded. */
+const _tabState=new Map();
+function useTabState(key,init){
+  const[v,setV]=useState(()=>_tabState.has(key)?_tabState.get(key):(typeof init==="function"?init():init));
+  const set=useCallback(x=>setV(prev=>{const nv=typeof x==="function"?x(prev):x;_tabState.set(key,nv);return nv;}),[key]);
+  return[v,set];
+}
+
 /* ═══ UI PRIMITIVES ═══ */
 function StatCard({label,value,sub}){return(<div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:10,padding:"18px 22px",minWidth:130,flex:1}}><div style={{fontSize:11,letterSpacing:1.5,textTransform:"uppercase",color:C.textDim,marginBottom:6,fontFamily:mono}}>{label}</div><div style={{fontSize:28,fontWeight:700,color:C.accent,lineHeight:1.1,fontFamily:"Georgia,'Times New Roman',serif"}}>{value}</div>{sub&&<div style={{fontSize:11,color:C.textDim,marginTop:4}}>{sub}</div>}</div>);}
 function SectionTitle({children,icon}){return(<div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>{icon&&<span style={{fontSize:16,opacity:.6}}>{icon}</span>}<h2 style={{fontSize:13,fontWeight:600,textTransform:"uppercase",letterSpacing:2,color:C.textDim,margin:0,fontFamily:mono}}>{children}</h2><div style={{flex:1,height:1,background:C.border}}/></div>);}
@@ -1441,6 +1453,11 @@ function FlowCitationTable({sel,getEntities,papers,edges,records,label,hc,onOpen
       {!isLink&&<><PillBtn active={dir==="in"} onClick={()=>setDir("in")} style={{fontSize:10}}>Cited by (incoming)</PillBtn>
       <PillBtn active={dir==="out"} onClick={()=>setDir("out")} style={{fontSize:10}}>Citing (outgoing)</PillBtn></>}
       <span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>{rows.length} citation{rows.length===1?"":"s"} · {citingRecs} citing and {citedRecs} cited record{citedRecs===1?"":"s"}{!isLink&&nWithin?` · ${nWithin} within the ${label}`:""}</span>
+      {rows.length>0&&<button onClick={()=>{const rc=i=>{const r=records[i]||{};return[(r.au&&r.au[0])||"",r.py||"",r.ti||"",r.so||"",r.di||""];};
+        const name=(isLink?`${sel.link[0]}_to_${sel.link[1]}`:`${entity}_${dir==="in"?"cited_by":"citing"}`).replace(/[^\w.-]+/g,"_").slice(0,80);
+        downloadCsv(`citations_${name}.csv`,["#",`From (${label})`,`To (${label})`,"Within","Citing: first author","Citing: year","Citing: title","Citing: source","Citing: DOI","Cited: first author","Cited: year","Cited: title","Cited: source","Cited: DOI"],
+          rows.map((r,i)=>[i+1,r.from.join("; "),r.to.join("; "),r.within?"yes":"",...rc(r.citing),...rc(r.cited)]));}}
+        style={{...btnBase,background:"transparent",border:`1px solid ${C.border}`,color:C.accent,fontSize:10.5,padding:"3px 10px",marginLeft:"auto"}}>⬇ CSV</button>}
     </div>
     <div style={{fontSize:10,color:C.textDim,marginBottom:8}}>Click a title to open the record. Each row is one citation between two records in the collection{isLink?`, from a record of ${sel.link[0]} to a record of ${sel.link[1]}`:""}.{!isLink?` Rows marked within link two records that both belong to ${entity}; they are not drawn as arrows in the network.`:""} Click a node or an arrow in the network to change the selection; click the background to clear it.</div>
     {rows.length===0?<div style={{color:C.textDim,fontSize:12,padding:12}}>No citations {isLink?"for this link":dir==="in"?"to":"from"} {isLink?"":`this ${label}`} within the collection.</div>:
@@ -1557,10 +1574,10 @@ function openPaperLink(p){const u=paperLink(p);if(u)window.open(u,"_blank","noop
 function PaperHistoriograph({papers,edges,filterMode,topN,mainPath,rank,restrict,colorOf,sizeOf,info}){const filtered=useMemo(()=>{if(filterMode==="mainpath"&&mainPath){const S=new Set(mainPath.nodes.filter(i=>!restrict||restrict.has(i)));const A=new Map(mainPath.arcs.map(a=>[a.to+">"+a.from,a]));return{papers:papers.filter(p=>S.has(p.idx)),edges:edges.filter(e=>A.has(e.source+">"+e.target)).map(e=>({...e,mp:A.get(e.source+">"+e.target)}))};}const pool=restrict?papers.filter(p=>restrict.has(p.idx)):papers;let sorted;if(rank)sorted=[...pool].sort((a,b)=>(rank(b)-rank(a))||(b.lcs-a.lcs)||(b.gcs-a.gcs));else if(filterMode==="gcs")sorted=[...pool].sort((a,b)=>b.gcs-a.gcs);else if(filterMode==="lcs")sorted=[...pool].sort((a,b)=>b.lcs-a.lcs);else sorted=[...pool].sort((a,b)=>(b.lcs+b.lcr)-(a.lcs+a.lcr));const selected=new Set(sorted.slice(0,topN).map(p=>p.idx));return{papers:papers.filter(p=>selected.has(p.idx)),edges:edges.filter(e=>selected.has(e.source)&&selected.has(e.target))};},[papers,edges,filterMode,topN,mainPath,rank,restrict]);const wr=useRef(),sr=useRef(),w=useW(wr);const{papers:aP,edges:aE}=filtered;const activeIdx=new Set();for(const e of aE){activeIdx.add(e.source);activeIdx.add(e.target);}const h=Math.max(300,aP.length*22+120);useEffect(()=>{if(!sr.current)return;const svg=d3.select(sr.current);svg.selectAll("*").remove();if(!aP.length){svg.append("text").attr("x",w/2).attr("y",60).attr("text-anchor","middle").attr("fill",C.textDim).attr("font-size",13).text("No papers match the current filter.");return;}if(!aE.length){svg.append("text").attr("x",w/2).attr("y",60).attr("text-anchor","middle").attr("fill",C.textDim).attr("font-size",13).text(`${aP.length} papers selected but no local citation links.`);return;}const zoomG=svg.append("g");const zoom=d3.zoom().scaleExtent([.2,8]).on("zoom",e=>zoomG.attr("transform",e.transform));svg.call(zoom);svg.append("text").attr("x",w-8).attr("y",16).attr("text-anchor","end").attr("fill",C.textDim).attr("font-size",9).attr("font-family",mono).attr("opacity",.5).text("scroll to zoom · drag to pan");svg.on("dblclick.zoom",()=>svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity));const m={top:30,right:40,bottom:30,left:60},cw=w-m.left-m.right,ch=h-m.top-m.bottom;const g=zoomG.append("g").attr("transform",`translate(${m.left},${m.top})`);const years=[...new Set(aP.map(p=>p.py))].sort();const yScale=d3.scalePoint().domain(years).range([0,ch]).padding(.5);const byYear=new Map();for(const p of aP){if(!byYear.has(p.py))byYear.set(p.py,[]);byYear.get(p.py).push(p);}const posMap=new Map();for(const[yr,ps]of byYear){ps.sort((a,b)=>b.lcs-a.lcs);const yy=yScale(yr);const spacing=Math.min(70,cw/(ps.length+1));const startX=(cw-spacing*(ps.length-1))/2;ps.forEach((p,i)=>posMap.set(p.idx,{x:startX+i*spacing,y:yy}));}for(const yr of years){g.append("text").attr("x",-10).attr("y",yScale(yr)+4).attr("text-anchor","end").attr("fill",C.textDim).attr("font-size",11).attr("font-family",mono).text(yr);g.append("line").attr("x1",0).attr("x2",cw).attr("y1",yScale(yr)).attr("y2",yScale(yr)).attr("stroke",C.border).attr("stroke-opacity",.3).attr("stroke-dasharray","3,3");}{const dm=svg.append("defs");dm.append("marker").attr("id","ahpm").attr("viewBox","0 -5 10 10").attr("refX",13).attr("refY",0).attr("markerUnits","userSpaceOnUse").attr("markerWidth",10).attr("markerHeight",10).attr("orient","auto").append("path").attr("d","M0,-4L10,0L0,4").attr("fill",C.accent).attr("opacity",.8);}svg.append("defs").append("marker").attr("id","ahp").attr("viewBox","0 -5 10 10").attr("refX",12).attr("refY",0).attr("markerWidth",6).attr("markerHeight",6).attr("orient","auto").append("path").attr("d","M0,-4L10,0L0,4").attr("fill",C.accent).attr("opacity",.6);const maxSpc=Math.max(1e-12,...aE.map(e=>e.mp?e.mp.spc:0));for(const e of aE){const s=posMap.get(e.source),t=posMap.get(e.target);if(!s||!t)continue;const dx=t.x-s.x;const cx1=s.x+dx*.3+(Math.abs(dx)<20?(dx>=0?30:-30):0);const ep=g.append("path").attr("d",`M${s.x},${s.y} Q${cx1},${s.y+(t.y-s.y)*.5} ${t.x},${t.y}`).attr("fill","none").attr("stroke",C.accent).attr("stroke-width",e.mp?1.5+4.5*e.mp.spc/maxSpc:1.5).attr("stroke-opacity",e.mp?.7:.4).attr("marker-end",e.mp?"url(#ahpm)":"url(#ahp)");if(e.mp)ep.append("title").text(`SPC ${e.mp.spc.toLocaleString("en")} (${(100*e.mp.norm).toFixed(1)} % of all source–sink paths)`);}const sv=p=>sizeOf?sizeOf(p):p.lcs;const maxLCS=Math.max(...aP.map(sv),1e-12);const rScale=d3.scaleSqrt().domain([0,maxLCS]).range([6,18]);const tt=svg.append("g").style("display","none");tt.append("rect").attr("rx",4).attr("fill",C.card).attr("stroke",C.border);const ttText=tt.append("text").attr("fill",C.text).attr("font-size",10);for(const p of aP){const pos=posMap.get(p.idx);if(!pos)continue;const r=rScale(sv(p));const inNet=activeIdx.has(p.idx);const ng=g.append("g").attr("transform",`translate(${pos.x},${pos.y})`).style("cursor","pointer");ng.append("circle").attr("r",r).attr("fill",colorOf?colorOf(p):inNet?(p.lcs>0?C.accent:C.teal):`${C.textDim}44`).attr("opacity",colorOf&&!inNet?.45:.8).attr("stroke",C.bg).attr("stroke-width",2);const label=p.au[0]?p.au[0].split(",")[0]:"?";ng.append("text").attr("y",r+14).attr("text-anchor","middle").attr("fill",C.textDim).attr("font-size",9).text(`${label} ${p.py}`);ng.on("click",()=>openPaperLink(p));ng.on("mouseenter",function(){d3.select(this).select("circle").attr("opacity",1).attr("stroke",C.accent);const lines=[p.au[0]||"?",p.ti.slice(0,50)+(p.ti.length>50?"…":""),`${p.so} (${p.py})`,`GCS:${p.gcs} LCS:${p.lcs} LCR:${p.lcr}`,...(info?[info(p)]:[]),`Click opens: ${paperLinkKind(p)}`];ttText.selectAll("tspan").remove();lines.forEach((l,i)=>ttText.append("tspan").attr("x",8).attr("dy",i===0?14:14).text(l).attr("font-weight",i===0?700:400).attr("fill",i===3?C.accent:C.text));const bb=ttText.node().getBBox();tt.select("rect").attr("width",bb.width+16).attr("height",bb.height+12);const zt=d3.zoomTransform(svg.node());tt.attr("transform",`translate(${Math.min(zt.applyX(pos.x+m.left)+20,w-bb.width-40)},${Math.min(zt.applyY(pos.y+m.top)-20,h-bb.height-20)})`).style("display",null);}).on("mouseleave",function(){d3.select(this).select("circle").attr("opacity",.8).attr("stroke",C.bg);tt.style("display","none");});}
   },[aP,aE,w,h,colorOf,sizeOf,info]);return<div ref={wr} style={{width:"100%",overflowX:"auto"}}><svg ref={sr} width={w} height={h} style={{display:"block",maxWidth:"100%"}}/></div>;}
 
-function HistCitePanel({hc,records}){const[view,setView]=useState("papers");const[selEnt,setSelEnt]=useState(null);useEffect(()=>setSelEnt(null),[view]);const[recView,setRecView]=useState(null);
+function HistCitePanel({hc,records}){const[view,setView]=useTabState("HistCitePanel.view","papers");const[selEnt,setSelEnt]=useState(null);useEffect(()=>setSelEnt(null),[view]);const[recView,setRecView]=useState(null);
 const affOf=useMemo(()=>{const a=new Map(),s=new Map();(records||[]).forEach((r,i)=>{a.set(i,recordUnitKeys(r,"affiliation"));s.set(i,recordUnitKeys(r,"affiliation_sub"));});return{a,s};},[records]);
-const getters=useMemo(()=>({authors:p=>p.au.slice(0,3),journals:p=>p.so?[p.so]:[],countries:p=>p.coNorm||[],institutions:p=>affOf.a.get(p.idx)||[],institutions_sub:p=>affOf.s.get(p.idx)||[]}),[affOf]);const[filterMode,setFilterMode]=useState("lcs");const[topN,setTopN]=useState(30);const[mpMethod,setMpMethod]=useState("global");const[keyK,setKeyK]=useState(1);const mp=useMemo(()=>mainPathAnalysis(hc.papers,hc.edges,{method:mpMethod,keyRoutes:keyK}),[hc,mpMethod,keyK]);const cm=useMemo(()=>computeCitationMetrics(hc.papers,hc.edges),[hc]);const cmMap=useMemo(()=>new Map(cm.map(x=>[x.idx,x])),[cm]);
-const[hcRes,setHcRes]=useState(1);const[hcMinCl,setHcMinCl]=useState(2);const[colorBy,setColorBy]=useState("cluster");const[sizeBy,setSizeBy]=useState("lcs");const[clFocus,setClFocus]=useState(null);
+const getters=useMemo(()=>({authors:p=>p.au.slice(0,3),journals:p=>p.so?[p.so]:[],countries:p=>p.coNorm||[],institutions:p=>affOf.a.get(p.idx)||[],institutions_sub:p=>affOf.s.get(p.idx)||[]}),[affOf]);const[filterMode,setFilterMode]=useTabState("HistCitePanel.filterMode","lcs");const[topN,setTopN]=useTabState("HistCitePanel.topN",30);const[mpMethod,setMpMethod]=useTabState("HistCitePanel.mpMethod","global");const[keyK,setKeyK]=useTabState("HistCitePanel.keyK",1);const mp=useMemo(()=>mainPathAnalysis(hc.papers,hc.edges,{method:mpMethod,keyRoutes:keyK}),[hc,mpMethod,keyK]);const cm=useMemo(()=>computeCitationMetrics(hc.papers,hc.edges),[hc]);const cmMap=useMemo(()=>new Map(cm.map(x=>[x.idx,x])),[cm]);
+const[hcRes,setHcRes]=useTabState("HistCitePanel.hcRes",1);const[hcMinCl,setHcMinCl]=useTabState("HistCitePanel.hcMinCl",2);const[colorBy,setColorBy]=useTabState("HistCitePanel.colorBy","cluster");const[sizeBy,setSizeBy]=useTabState("HistCitePanel.sizeBy","lcs");const[clFocus,setClFocus]=useState(null);
 const hcClus=useMemo(()=>{const links=hc.edges.filter(e=>e.source!==e.target).map(e=>({source:e.source,target:e.target,w:1}));return clusterNetwork({nodes:hc.papers.map(p=>({id:p.idx,count:p.lcs+1})),links,layoutLinks:links},{resolution:hcRes,minSize:hcMinCl});},[hc,hcRes,hcMinCl]);
 useEffect(()=>{setClFocus(null);},[hcClus]);
 const HC_MEASURES=useMemo(()=>({gcs:{l:"GCS",f:p=>p.gcs},lcs:{l:"LCS",f:p=>p.lcs},linkage:{l:"LCS + LCR",f:p=>p.lcs+p.lcr},pagerank:{l:"PageRank",f:p=>cmMap.get(p.idx)?.pagerank||0,d:5},authority:{l:"Authority",f:p=>cmMap.get(p.idx)?.authority||0,d:3},spc:{l:"SPC",f:p=>mp.nodeSPC.get(p.idx)||0}}),[cmMap,mp]);
@@ -1591,7 +1608,7 @@ const clSummary=useMemo(()=>clusterSummaries(hc,records||[],hcClus,rankM.f),[hc,
         <div style={{color:C.text,marginBottom:4}}>Main path{clFocus!=null?` within cluster ${clFocus+1}`:""}: <b style={{color:C.accent}}>{mpView.nodes.length}</b> records and <b style={{color:C.accent}}>{mpView.arcs.length}</b> citations, from a citation network of {mpView.networkNodes} records with local links and {mpView.networkArcs} citations ({mpView.sources} sources, {mpView.sinks} sinks, {mpView.total>=1e6?mpView.total.toExponential(2):mpView.total.toLocaleString("en")} source–sink paths){mpView.dropped?` · ${mpView.dropped} citation${mpView.dropped===1?"":"s"} left out to break citation cycles`:""}.</div>
         Each citation is weighted by its search path count (SPC): the number of paths from a source (a record that cites no other record in the collection) to a sink (a record not cited within the collection) that run through it. The main path follows the heaviest citations and is read as the backbone of the field's development in this collection (Hummon &amp; Doreian 1989; for HistCite historiograms, Lucio-Arias &amp; Leydesdorff 2008). Global search keeps the source–sink path(s) with the largest total SPC; local forward search starts at the heaviest citation from a source and follows the heaviest citation onwards; key-route search starts at the heaviest citations anywhere and extends them both ways (Liu &amp; Lu 2012). Ties are all kept. Arrow width shows SPC; hover over an arrow for the value. The result depends on which records the collection contains.</div>}
       {view==="papers"&&<PaperHistoriograph papers={hc.papers} edges={hc.edges} filterMode={filterMode} topN={topN} mainPath={mpView} rank={filterMode==="mainpath"?null:rankM.f} restrict={restrict} colorOf={colorOf} sizeOf={sizeOf} info={info}/>}
-      {view==="papers"&&<HistClusterLegend sum={clSummary} clus={hcClus} focus={clFocus} setFocus={setClFocus} rankM={rankM} fmtM={fmtM} onOpenRecord={i=>setRecView({idx:i})}/>}
+      {view==="papers"&&<HistClusterLegend sum={clSummary} clus={hcClus} focus={clFocus} setFocus={setClFocus} rankM={rankM} fmtM={fmtM} onOpenRecord={i=>setRecView({idx:i})} records={records}/>}
       {view==="papers"&&<CitationMetricsTable hc={hc} records={records||[]} cm={cm} mp={mp} mainOn={filterMode==="mainpath"} onOpenRecord={i=>setRecView({idx:i})} clusterOf={clusterOf} restrict={restrict} focus={clFocus}/>}
       {view==="authors"&&<FlowNetwork network={authorFlow} label="author" selected={selEnt} onSelect={setSelEnt}/>}
       {view==="journals"&&<FlowNetwork network={journalFlow} label="journal" selected={selEnt} onSelect={setSelEnt}/>}
@@ -1692,9 +1709,9 @@ function WorldMap({stats,fallback}){
 /* ═══ CITED REFS PANEL ═══ */
 function CitedRefsPanel({D}){
   const citedRefs=D.citedRefs;
-  const[page,setPage]=useState(0);const[filter,setFilter]=useState("");
-  const[sortCol,setSortCol]=useState("recs");const[sortAsc,setSortAsc]=useState(false);
-  const[localOnly,setLocalOnly]=useState(false);
+  const[page,setPage]=useTabState("CitedRefsPanel.page",0);const[filter,setFilter]=useTabState("CitedRefsPanel.filter","");
+  const[sortCol,setSortCol]=useTabState("CitedRefsPanel.sortCol","recs");const[sortAsc,setSortAsc]=useTabState("CitedRefsPanel.sortAsc",false);
+  const[localOnly,setLocalOnly]=useTabState("CitedRefsPanel.localOnly",false);
   const[openId,setOpenId]=useState(null);
   const[citersOf,setCitersOf]=useState(null);   // {title, indices}: records citing a reference or a record
   const[found,setFound]=useState({});           // rawKey → Crossref lookup result {likely,cands} (this session)
@@ -2055,7 +2072,7 @@ function RecordDetail({idx,records,hc,onBack,onOpen,onCitedBy}){
 function CollectionPanel({D,focus,onFocusDone}){
   const records=D.records;const hc=D.histcite;
   const ed=useContext(EditCtx);
-  const[subView,setSubView]=useState("records");
+  const[subView,setSubView]=useTabState("CollectionPanel.subView","records");
   const[filterEntity,setFilterEntity]=useState(null); // {type, value}
   const[selectedId,setSelectedId]=useState(null);     // record _id (stable across edits)
   const idToIdx=useMemo(()=>new Map(records.map((r,i)=>[r._id,i])),[records]);
@@ -2405,13 +2422,13 @@ function YearRangePicker({minY,maxY,from,to,onChange,color}){
 
 function ComparisonPanel({D}){
   const records=D.records,hc=D.histcite;
-  const[dim,setDim]=useState("organization");
-  const[mode,setMode]=useState("count");const share=mode==="share";
-  const[selA,setSelA]=useState(null),[selB,setSelB]=useState(null);
+  const[dim,setDim]=useTabState("ComparisonPanel.dim","organization");
+  const[mode,setMode]=useTabState("ComparisonPanel.mode","count");const share=mode==="share";
+  const[selA,setSelA]=useTabState("ComparisonPanel.selA",null),[selB,setSelB]=useState(null);
   const years=useMemo(()=>records.map(r=>r.py).filter(y=>y>1900),[records]);
   const minY=years.length?Math.min(...years):2000,maxY=years.length?Math.max(...years):2024;
   const mid=Math.floor((minY+maxY)/2);
-  const[rangeA,setRangeA]=useState([minY,mid]),[rangeB,setRangeB]=useState([mid+1,maxY]);
+  const[rangeA,setRangeA]=useTabState("ComparisonPanel.rangeA",[minY,mid]),[rangeB,setRangeB]=useState([mid+1,maxY]);
 
   const lcsMap=useMemo(()=>{const m=new Map();for(const p of hc.papers)m.set(p.idx,p.lcs||0);return m;},[hc]);
   // Affiliation with subdivision: organisation + department parsed from the address, as in Networks
@@ -2871,7 +2888,7 @@ function UploadScreen({onData,saved,onResume,onDiscard}){
   const handleDrop=useCallback(e=>{e.preventDefault();setDragging(false);if(e.dataTransfer.files.length)processFiles(e.dataTransfer.files);},[processFiles]);
   return(
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:40}}>
-      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.996</span></h1>
+      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.997</span></h1>
       <p style={{color:C.textDim,fontSize:14,marginTop:12,marginBottom:40,textAlign:"center",maxWidth:520,lineHeight:1.6}}>Bibliometric dashboard with local citation analysis and historiographs.<br/>Import from <span style={{color:SRC_COLORS.wos}}>Web of Science</span>, <span style={{color:SRC_COLORS.scopus}}>Scopus</span>, and <span style={{color:SRC_COLORS.openalex}}>OpenAlex</span> — or mix them.</p>
       {saved&&<div style={{width:"100%",maxWidth:560,marginBottom:20,background:C.card,border:`1px solid ${C.teal}55`,borderRadius:12,padding:"16px 20px",display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
         <div style={{flex:1,minWidth:220}}>
@@ -3736,9 +3753,18 @@ function clusterSummaries(hc,records,clus,rankF){
     return{id:c.id,size:ps.length,y0:ys.length?Math.min(...ys):null,y1:ys.length?Math.max(...ys):null,terms,top,inner,outer};
   });
 }
-function HistClusterLegend({sum,clus,focus,setFocus,rankM,fmtM,onOpenRecord}){
+function HistClusterLegend({sum,clus,focus,setFocus,rankM,fmtM,onOpenRecord,records}){
   if(!sum.length)return<div style={{fontSize:11,color:C.textDim,marginTop:10}}>No clusters: the records have no citations between them.</div>;
+  const small={...btnBase,background:"transparent",border:`1px solid ${C.border}`,color:C.accent,fontSize:10.5,padding:"3px 10px"};
+  const recCols=p=>{const r=(records&&records[p.idx])||p;return[(p.au&&p.au[0])||"",p.py||"",r.ti||p.ti||"",r.so||p.so||"",r.di||""];};
+  const exportCards=()=>downloadCsv("historiograph_clusters.csv",["Cluster","Records","First year","Last year","Internal citations","Citations from other clusters","Characteristic keywords",`Key records (by ${rankM.l||"metric"})`],
+    sum.map(c=>[c.id+1,c.size,c.y0??"",c.y1??"",c.inner,c.outer,c.terms.join("; "),c.top.map(p=>`${(p.au[0]||"[Anonymous]").split(",")[0]} ${p.py}: ${p.ti}`).join(" | ")]));
+  const exportKey=()=>downloadCsv("historiograph_key_records.csv",["Cluster","Rank in cluster",`Metric (${rankM.l||"metric"})`,"LCS","GCS","First author","Year","Title","Source","DOI"],
+    sum.flatMap(c=>c.top.map((p,k)=>[c.id+1,k+1,fmtM(rankM,rankM.f(p)),p.lcs??"",p.gcs??"",...recCols(p)])));
   return(<div style={{marginTop:14}}>
+    <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginBottom:6}}>
+      <button onClick={exportCards} style={small} title="One row per cluster: size, years, citations, keywords and key records">⬇ Clusters (CSV)</button>
+      <button onClick={exportKey} style={small} title="One row per key record in each cluster">⬇ Key records (CSV)</button></div>
     <div style={{fontSize:11,color:C.textDim,marginBottom:8,lineHeight:1.5}}>{sum.length} cluster{sum.length===1?"":"s"} in the direct citation network{clus.unclustered?` · ${clus.unclustered} record${clus.unclustered===1?"":"s"} without local citations (grey)`:""}. Records are clustered by who cites whom within the collection (all records, not only those drawn), with the same method as in Networks. Terms are the cluster's most characteristic keywords; key records are ranked by <b>{rankM.l}</b>. Click a cluster to show only that cluster; click a title to open the record.</div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(330px,1fr))",gap:10}}>
       {sum.map(c=>{const on=focus===c.id;return<div key={c.id} onClick={()=>setFocus(on?null:c.id)} style={{border:`1px solid ${on?clusterColor(c.id):C.border}`,background:on?`${clusterColor(c.id)}18`:C.bg,borderRadius:8,padding:"8px 10px",cursor:"pointer",opacity:focus!=null&&!on?.55:1}}>
@@ -3894,7 +3920,7 @@ function IndicatorsPanel({D}){
   const fundYear=useMemo(()=>byYear(r=>[hasFundInfo(r)?"Funding acknowledged":"No funding information"]),[records,years]);
 
   // ── Citation indicators by group ──
-  const[grp,setGrp]=useState("oa");
+  const[grp,setGrp]=useTabState("IndicatorsPanel.grp","oa");
   const GROUPS={oa:{l:"Open access status",f:(r,i)=>[oa[i].status]},anyoa:{l:"Open access (any)",f:(r,i)=>[oa[i].any?"Open access":"Not open access"]},
     sector:{l:"Sector (any author)",f:(r,i)=>[...new Set(orgs[i].map(o=>o.s))]},
     xsec:{l:"Cross-sector collaboration",f:(r,i)=>{const ss=new Set(orgs[i].map(o=>o.s).filter(s=>s!=="Unclassified"));return[!orgs[i].length?"No affiliation":ss.size>1?"Several sectors":ss.has("Higher education")?"Higher education only":"One other sector"];}},
@@ -4012,29 +4038,29 @@ function IndicatorsPanel({D}){
 }
 
 function NetworkPanel({records}){
-  const[analysis,setAnalysis]=useState("coupling");
-  const[unit,setUnit]=useState("article");
-  const[minDocs,setMinDocs]=useState(1);
-  const[minCites,setMinCites]=useState(0);
-  const[maxNodes,setMaxNodes]=useState(150);
-  const[layout,setLayout]=useState("fa2");
-  const[attr,setAttr]=useState(1);
-  const[rep,setRep]=useState(1);
-  const[grav,setGrav]=useState(0.05);
-  const[vosA,setVosA]=useState(2);
-  const[vosR,setVosR]=useState(1);
-  const[norm,setNorm]=useState("assoc");
-  const[res,setRes]=useState(1);          // clustering resolution
-  const[minCl,setMinCl]=useState(1);      // minimum cluster size
-  const[scale,setScale]=useState(1);      // node size factor
-  const[labelSize,setLabelSize]=useState(10);
-  const[over,setOver]=useState({});     // manual positions in normalised coordinates, by node id
-  const[comp,setComp]=useState("main");  // main | all | full
-  const[ovK,setOvK]=useState(0);         // overlap removal 0–1
+  const[analysis,setAnalysis]=useTabState("NetworkPanel.analysis","coupling");
+  const[unit,setUnit]=useTabState("NetworkPanel.unit","article");
+  const[minDocs,setMinDocs]=useTabState("NetworkPanel.minDocs",1);
+  const[minCites,setMinCites]=useTabState("NetworkPanel.minCites",0);
+  const[maxNodes,setMaxNodes]=useTabState("NetworkPanel.maxNodes",150);
+  const[layout,setLayout]=useTabState("NetworkPanel.layout","fa2");
+  const[attr,setAttr]=useTabState("NetworkPanel.attr",1);
+  const[rep,setRep]=useTabState("NetworkPanel.rep",1);
+  const[grav,setGrav]=useTabState("NetworkPanel.grav",0.05);
+  const[vosA,setVosA]=useTabState("NetworkPanel.vosA",2);
+  const[vosR,setVosR]=useTabState("NetworkPanel.vosR",1);
+  const[norm,setNorm]=useTabState("NetworkPanel.norm","assoc");
+  const[res,setRes]=useTabState("NetworkPanel.res",1);          // clustering resolution
+  const[minCl,setMinCl]=useTabState("NetworkPanel.minCl",1);      // minimum cluster size
+  const[scale,setScale]=useTabState("NetworkPanel.scale",1);      // node size factor
+  const[labelSize,setLabelSize]=useTabState("NetworkPanel.labelSize",10);
+  const[over,setOver]=useTabState("NetworkPanel.over",{});     // manual positions in normalised coordinates, by node id
+  const[comp,setComp]=useTabState("NetworkPanel.comp","main");  // main | all | full
+  const[ovK,setOvK]=useTabState("NetworkPanel.ovK",0);         // overlap removal 0–1
   const ovKd=useDeferredValue(ovK);
   const[sel,setSel]=useState(null);     // selected node id
-  const[pathW,setPathW]=useState("unweighted");  // SNA: use link strength in path metrics
-  const[sizeBy,setSizeBy]=useState("docs");      // node size: documents or a metric
+  const[pathW,setPathW]=useTabState("NetworkPanel.pathW","unweighted");  // SNA: use link strength in path metrics
+  const[sizeBy,setSizeBy]=useTabState("NetworkPanel.sizeBy","docs");      // node size: documents or a metric
   const[full,setFull]=useState(false);
   const[vh,setVh]=useState(typeof window!=="undefined"?window.innerHeight:800);
   const cardRef=useRef(),wr=useRef();
@@ -4301,7 +4327,7 @@ function Dashboard({records,D,fileCount,fileLog,onReset,tab,setTab,focus,onFocus
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>
       <div style={{padding:"32px 36px 20px",borderBottom:`1px solid ${C.border}`,background:`linear-gradient(180deg,${C.cardHover} 0%,${C.bg} 100%)`}}>
         <div style={{display:"flex",alignItems:"baseline",gap:16,flexWrap:"wrap"}}>
-          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.996</span></h1>
+          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.997</span></h1>
           <span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>{recordCount.toLocaleString()} records · {fileCount} file{fileCount>1?"s":""} · {D.summary.yearRange}</span>
           <SourceBadges srcCounts={D.srcCounts} onClick={s=>openSet(`Records from ${SRC_LABELS[s]||s}`,D.records.map((r,i)=>srcsOf(r).includes(s)?i:-1).filter(i=>i>=0))}/>
           <span style={{marginLeft:"auto",fontSize:10,fontFamily:mono,color:saveState==="error"?C.rose:C.textDim}} title="The collection, including your additions, edits and removals, is kept in this browser">
@@ -4395,7 +4421,7 @@ export default function App(){
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),7000);return()=>clearTimeout(t);},[toast]);
 
   const handleData=useCallback(({records:recs,dedupStats,files,fileLog})=>{
-    setRecords(ensureIds(recs));setRemoved([]);setMeta({files,dedupStats,fileLog:fileLog||[],mergePrefs:{}});setTab("overview");
+    _tabState.clear();setRecords(ensureIds(recs));setRemoved([]);setMeta({files,dedupStats,fileLog:fileLog||[],mergePrefs:{}});setTab("overview");
     idbSet("oaLookup",_oaLookup).catch(()=>{});
   },[]);
   const handleResume=useCallback(async()=>{

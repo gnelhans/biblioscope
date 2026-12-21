@@ -1,4 +1,4 @@
-# BiblioScope 0.996 – Instruktionsbok för studenter
+# BiblioScope 0.997 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -102,6 +102,8 @@ Klicka på en post var som helst för att öppna dess detaljer. Länken **↗** 
 ---
 
 ## 5. Networks: att bygga en vetenskapskarta
+Inställningarna i flikarna (analys, enhet, gränsvärden, sortering och liknande) finns kvar när du byter flik och kommer tillbaka. De nollställs när en ny datamängd läses in.
+
 
 Fliken *Networks* bygger ett nätverk i fem steg: välj analys, välj enhet, sätt gränsvärden, välj layout och justera klustringen.
 
@@ -195,6 +197,7 @@ Välj *Top LCS*, *Top GCS* eller *Top Linked* och antal publikationer (*Top N*).
 **Citeringsflöden mellan författare, tidskrifter, länder och institutioner.** Under *View* kan du också visa hur citeringar flödar mellan *Authors*, *Journals*, *Countries*, *Institutions* och *Institutions with Subdivision* (med avdelning). Varje nod är en enhet, och varje pil visar hur många poster från en enhet som citerar poster från en annan. Citeringar inom samma enhet ritas inte. *Top N* anger hur många enheter som visas. Institutioner läses ur adressfältet på samma sätt som i *Networks*.
 
 - **Klicka på en nod** för att under nätverket få en lista över alla citeringar bakom den: *Cited by (incoming)* visar citeringar till enheten, *Citing (outgoing)* citeringar från den. Rader markerade *within* är citeringar mellan två poster från samma enhet.
+- Med *⬇ CSV* ovanför tabellen sparas citeringarna som en fil, med författare, år, titel, källa och DOI för citerande och citerad post.
 - **Klicka på en pil** för att lista citeringarna från den ena enheten till den andra.
 - Varje rad visar enheterna på båda sidor, den **citerande posten** och den **citerade posten**, var och en med LCS, GCS, LCR och CR och en ↗-länk till DOI eller databaspost. Klicka på en titel för att öppna hela posten ovanpå sidan (referenser, LCS med mera); stäng med *✕ Close* eller Esc, så ligger nätverket och tabellen kvar som du lämnade dem. Klicka på nätverkets bakgrund för att rensa urvalet.
 - När två enheter citerar varandra ritas de två pilarna bredvid varandra, så att båda går att klicka på.
@@ -220,6 +223,8 @@ Publikationerna delas i kluster efter vem som citerar vem inom samlingen (direkt
 - **Show**: alla kluster eller ett kluster. Med ett kluster hämtas *Top N* ur det klustret och *Main path* beräknas inom klustret.
 
 Under grafen finns ett kort för varje kluster med storlek, år, antal citeringar inom klustret och från andra kluster, de mest utmärkande nyckelorden och klustrets tre **nyckelposter**, rangordnade efter måttet som valts under *Filter* (SPC för *Main path*). Klicka på ett kort för att visa bara det klustret; klicka på en titel för att öppna posten.
+Med *⬇ Clusters (CSV)* och *⬇ Key records (CSV)* sparas klusterkorten respektive nyckelposterna som filer.
+
 
 Ett praktiskt sätt att hitta de mest relevanta studierna: titta på klusterkorten med *Top LCS* (mest citerade inom samlingen), sedan *Top PageRank* (citerade av publikationer som själva citeras) och *Top SPC* (på många citeringsvägar); publikationer som återkommer är centrala i samlingen. Visa sedan ett kluster i taget med *Main path* för att följa hur den forskningslinjen har utvecklats. Namnge ett kluster först när du har läst några av dess publikationer.
 
@@ -356,6 +361,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.996) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.997) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

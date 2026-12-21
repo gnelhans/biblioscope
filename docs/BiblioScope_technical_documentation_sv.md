@@ -1,8 +1,8 @@
-# BiblioScope 0.996 – teknisk dokumentation
+# BiblioScope 0.997 – teknisk dokumentation
 
-Datum: 2026-11-27. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
+Datum: 2026-12-21. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.996 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.997 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -10,9 +10,9 @@ Dokumentet beskriver hur version 0.996 är uppbyggd och hur nätverksanalyserna 
 |---|---|
 | `src/App.jsx` | Hela applikationen (React). Källan till alla byggen. |
 | `src/main.jsx`, `src/index.css` | Startpunkt och tom stilfil. |
-| `biblioscope_utv/biblioscope0996.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
-| `biblioscope_utv/OA-augment_dev/open-sources-augmenter.html` | Open Sources Augmenter 2.1 (fristående, ersätter `openalex-augmenter.html`, som ligger kvar). |
-| `biblioscope_utv/biblioscope03.html` … `0995.html` | Tidigare versioner, oförändrade. |
+| `biblioscope_utv/biblioscope0997.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
+| `biblioscope_utv/OA-augment_dev/open-sources-augmenter.html` | Open Sources Augmenter 2.2 (fristående, ersätter `openalex-augmenter.html`, som ligger kvar). |
+| `biblioscope_utv/biblioscope03.html` … `0996.html` | Tidigare versioner, oförändrade. |
 | `backup/` | Säkerhetskopior av `App.jsx` före 0.4, 0.4 och 0.5. |
 | `LICENSE`, `CITATION.cff` | Licens (MIT) och citeringsuppgifter. |
 | `package.json`, `vite.config.js`, `dist/` | Vite-projektet. `dist/` är ett äldre bygge och är inte uppdaterat till 0.7. |
@@ -239,6 +239,16 @@ Funktionerna ligger i `App.jsx` (avsnittet *SOCIAL NETWORK ANALYSIS METRICS*) oc
 **Organisationer** (`canonicalizeOrgs`): `c3` och `ot[].n` grupperas på `nameKey`; visat namn som för källor. **Dokumenttyper**: `sentenceCase` per del avgränsad med semikolon. **Språk**: `languageName` översätter ISO 639-1-koder (`LANG_CODES`) och ger namn med bara versaler/gemener versal begynnelsebokstav.
 
 **Test (0.996).** WoS + Scopus + OpenAlex-JSON: 384 källor, 260 namnvarianter sammanslagna, varav 22 grupper med olika namn som kopplats via ISSN (t.ex. "Sustainability (Switzerland)"/"SUSTAINABILITY", "Surgical Endoscopy"/"SURGICAL ENDOSCOPY AND OTHER INTERVENTIONAL TECHNIQUES", JASIST via tryckt och elektroniskt ISSN). Utan `mergeIssn` kopplades JASIST felaktigt ihop med en annan tidskrift genom en sammanslagen post; åtgärdat. Språk: "en", "zh", "pt" slogs ihop med English, Chinese, Portuguese. Regressionstester: oförändrade utom Comparison, där antalet distinkta tidskrifter minskar (211 → 207 för Kina).
+
+## 6l. Flikinställningar och CSV-export (0.997)
+
+**Flikinställningar.** `useTabState(key, init)` fungerar som `useState` men sparar värdet i en modulglobal `Map` (`_tabState`) med nyckeln `Panel.variabel`, så att det återställs när panelen monteras igen. Används för inställningar i `NetworkPanel` (analys, enhet, gränsvärden, layout, klusterparametrar, storlek), `HistCitePanel` (vy, filter, Top N, huvudvägsmetod, kluster­parametrar, färg och storlek), `CitedRefsPanel` (sida, filter, sortering), `ComparisonPanel` (dimension, läge, val, intervall), `IndicatorsPanel` (grupp) och `CollectionPanel` (delvy). Valda noder, öppna postvyer och fokuserat kluster ingår inte. `handleData` tömmer `_tabState` när en ny datamängd läses in.
+
+**Etiketter.** Oupplösta OpenAlex-referenser får `display` = W-id + " (OpenAlex, not resolved)"; nyckeln (`rawKey`) är oförändrad.
+
+**CSV.** `FlowCitationTable` (citeringar bakom en nod eller pil i Historiographs flödesvyer) och `HistClusterLegend` (klusterkort, nyckelposter) använder `downloadCsv`. Nyckelposternas måttvärde formateras med `fmtM(rankM, …)`; titel, källa och DOI tas från de harmoniserade posterna (`D.records`).
+
+**Test (0.997).** Regressionstester mot 0.996: identiska utom `t96_99`, som förutsatte att Networks nollställdes vid flikbyte. Citeringstabellens CSV: 133 rader, lika många som tabellen. Klusterfiler: 21 kluster, 60 nyckelposter. Augmenter 2.2 med simulerade svar: som 2.1; nyckelfältet är `type="password"`.
 
 ## 6b. Klustring (0.8)
 

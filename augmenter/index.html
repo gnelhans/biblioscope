@@ -586,7 +586,7 @@
 //  B. Web of Science, Scopus or BiblioScope records: add open indicators by DOI/PubMed ID.
 //     Output: an "enrich" JSON file, loaded in BiblioScope together with the original files.
 // ═══════════════════════════════════════════════════════════
-const VERSION = '2.1';
+const VERSION = '2.2';
 const BATCH_SIZE = 50;          // identifiers per OpenAlex request
 const PER_PAGE = 200;
 const RATE_DELAY_MS = 120;
@@ -1069,7 +1069,7 @@ function render() {
       </div>` : ''}
       <div class="section-label">OpenAlex access</div>
       <div class="settings-row" style="margin-top:8px">
-        <div class="field"><label>API key</label><input type="text" id="apiKey" value="${esc(state.apiKey)}" placeholder="optional – free at openalex.org/settings/api"><div class="hint">Needed beyond OpenAlex's free daily allowance.</div></div>
+        <div class="field"><label>API key</label><input type="password" autocomplete="off" spellcheck="false" id="apiKey" value="${esc(state.apiKey)}" placeholder="optional – free at openalex.org/settings/api"><div class="hint">Needed beyond OpenAlex's free daily allowance.</div></div>
         <div class="field"><label>E-mail (polite pool)</label><input type="email" id="email" value="${esc(state.email)}" placeholder="you@university.edu"><div class="hint">Sent to OpenAlex only.</div></div>
       </div>
       <div class="info-box">Indicators come from different databases with different coverage and definitions: OpenAlex FWCI and percentiles are computed against OpenAlex and are usually higher than in SciVal or InCites; RCR is benchmarked to NIH-funded papers; BIP! classes are based on the OpenAIRE Graph. They describe citation impact and use, not quality.</div>

@@ -1,5 +1,23 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.997 (2026-12-21) och Open Sources Augmenter 2.2
+
+**BiblioScope**
+- Flikarnas inställningar (Networks, Historiograph, Cited Refs, Comparison, Indicators, Collection) finns kvar när man byter flik och kommer tillbaka. De nollställs när en ny datamängd läses in. Valda noder, öppna tabeller och liknande tillfälliga val nollställs som förut.
+- OpenAlex-referenser som inte kunnat slås upp visas som `W2150220236 (OpenAlex, not resolved)` i stället för hela URL:en.
+- CSV-export: *⬇ CSV* i citeringstabellen under Historiograph (Authors, Journals, Countries, Institutions), med citerande och citerad post (författare, år, titel, källa, DOI); *⬇ Clusters (CSV)* och *⬇ Key records (CSV)* under klusterkorten.
+- Test: regressionstesterna ger samma utdata som 0.996, utom testet som förutsatte att Networks nollställdes vid flikbyte (nu behålls inställningarna). Citeringstabellens CSV hade lika många rader som tabellen (133 för Garfield, E). Klusterfilerna: 21 kluster, 60 nyckelposter.
+
+**Augmenter 2.2**
+- API-nyckelfältet är ett lösenordsfält.
+- Granskat: filnamn, loggmeddelanden och felmeddelanden escapas redan (sedan 2.1).
+
+**Städning av listan**: avbockat det som gjorts tidigare men inte markerats, dubbletten om organisationsnamn borttagen (finns kvar under 0.996), Swemetrics tillagt.
+
+**Swemetrics (att göra)**
+- [ ] Swemetrics-sökning i Augmenter (författare, organisation, tidskrift/ISSN, SwePub-urval, år, dokumenttyp). Väntar på att Swemetrics tillåter CORS (anrop från gnelhans.github.io stoppas 2026-12-08). Reservväg: Augmenter skriver SQL att köra i swemetrics.se/ui.
+- [ ] Typfilter som förval vid uttag (OpenAlex klassar många poster som "dissertation" från 2023, troligen studentuppsatser).
+
 ## Version 0.996 (2026-11-27)
 
 **Harmoniserade namn**
@@ -30,7 +48,6 @@
 
 **Att göra**
 - [ ] Augmenter-värden (öppna indikatorer) som egen version i jämförelsen.
-- [ ] Organisationsnamn: harmonisering mellan databaserna (t.ex. "Southeast University" och "Southeast University - China").
 
 ## Version 0.993 (2026-11-26)
 
@@ -50,7 +67,7 @@
 
 **Att göra**
 - [ ] Testa Augmenter 2.1 mot de riktiga tjänsterna med de tre CSV-exporterna (självtesterna kördes mot simulerade svar).
-- [ ] Visa korta etiketter (W-id i stället för hel URL) för oupplösta OpenAlex-referenser i nätverken.
+- [x] Visa korta etiketter (W-id i stället för hel URL) för oupplösta OpenAlex-referenser i nätverken. (0.997)
 
 ## Version 0.992 (2026-11-25)
 
@@ -82,7 +99,7 @@
 - Referensuppslagningen för OpenAlex-filer finns kvar. Systemtypsnitt i stället för Google Fonts.
 
 **Att göra**
-- [ ] Testa Augmenter mot de riktiga tjänsterna (CORS för iCite och OpenAIRE, OpenAlex fältlista och API-nyckel).
+- [ ] Testa Augmenter mot de riktiga tjänsterna (CORS för iCite och OpenAIRE, OpenAlex fältlista och API-nyckel). Delvis gjort 2026-11-26: OpenAlex och iCite fungerade i en riktig körning (849 WoS-poster); OpenAIRE-felet (max 4 OR) rättades i 2.1 men är inte provat igen.
 - [ ] BIP!-klasser och användningsstatistik i *Citation indicators by group*.
 - [ ] Finansiärstyp via ROR/Crossref Funder Registry i Augmenter i stället för namnregler.
 - [ ] ROR-matchning av WoS/Scopus-adresser utan DOI.
@@ -97,7 +114,7 @@
 - *Show* ett kluster: Top N väljs inom klustret och huvudvägen beräknas inom klustret. Tabellen *Record metrics* har kolumnen Cluster och följer valet.
 
 **Att göra**
-- [ ] Klusterkort och nyckelposter som CSV.
+- [x] Klusterkort och nyckelposter som CSV. (0.997)
 - [ ] Testa klustringen och termerna på riktiga data (testfilens nyckelord är syntetiska).
 
 ## Version 0.97 (2026-11-24)
@@ -130,7 +147,7 @@
 - Test: Networks (VOS-inspired, All components, nodstorlek 2, överlapp 40 %, inzoomad, vald nod) och Historiograph (Institutions med vald pil och citeringstabell) var identiska före och efter bytet i båda riktningar; inga färger från det gamla temat fanns kvar i diagrammen.
 
 **Att göra**
-- [ ] Inställningarna i Networks (och andra flikar) nollställs när man byter flik, eftersom panelen monteras om. Överväg att behålla flikarnas tillstånd.
+- [x] Inställningarna i Networks (och andra flikar) nollställs när man byter flik. (0.997: inställningarna sparas per flik tills en ny datamängd läses in.)
 
 ## Version 0.95 (2026-11-24)
 
@@ -167,7 +184,7 @@
 
 **Att göra**
 - [ ] Samma klicktabell i Networks (t.ex. vilka poster som ligger bakom en länk i bibliografisk koppling).
-- [ ] Export av citeringstabellen (CSV).
+- [x] Export av citeringstabellen (CSV). (0.997)
 
 ## Version 0.92 (2026-11-24)
 
@@ -374,8 +391,9 @@
 - [ ] Granska och testa kartan på riktiga data. Kartan har inte setts renderas i testmiljön.
 
 **OpenAlex-verktyg**
-- [ ] Besluta om OpenAlex Reference Augmenter och OpenAlex Parser ska byggas in som ett steg i BiblioScope eller finnas som egna filer med samma utseende.
-- [ ] Granska Augmenter-koden: HTML-escaping av filnamn, felmeddelanden och API-nyckel, förenklad logik för omförsök och olösta ID:n, API-nyckelfältet som lösenordsfält.
+- [x] Besluta om OpenAlex Reference Augmenter och OpenAlex Parser ska byggas in som ett steg i BiblioScope eller finnas som egna filer med samma utseende. (Egen fil: Open Sources Augmenter, `augmenter/` på GitHub; ersätter båda.)
+- [x] Granska Augmenter-koden: HTML-escaping av filnamn, felmeddelanden och API-nyckel (granskat 2.2: allt användar- och tjänstestyrt innehåll escapas), API-nyckelfältet som lösenordsfält (2.2).
+- [ ] Augmenter: förenklad logik för omförsök och olösta ID:n (ingen ändring i 2.2).
 
 **Datakällor**
 - [ ] **OpenAIRE.** Undersök att lägga till data från OpenAIRE Graph som källa vid sidan av OpenAlex: vilka exportformat och API:er som finns, om referenslistor (citeringsrelationer) finns med, hur poster matchas mot OpenAlex, Web of Science och Scopus (DOI, OpenAIRE-ID) vid dubblettkontroll, och om affiliationer, länder och finansiärer kan tas med. (Önskemål 2026-11-24.)
@@ -395,6 +413,7 @@
 
 **Drift och dokumentation**
 - [ ] Flytta repot från `gnelhans/biblioscope` till SSLIS-organisationen och aktivera GitHub Pages (sslis.github.io/biblioscope).
-- [ ] Lägga filen som `index.html` i repot och spara källkoden (React-versionen och byggskripten) separat.
-- [ ] Uppdatera README och Tools-sidan på dataasimpact.eu med version 0.3.
+- [x] Lägga filen som `index.html` i repot och spara källkoden (React-versionen och byggskripten) separat. (`source/` på GitHub.)
+- [x] README uppdateras med varje version på GitHub.
+- [ ] Tools-sidan på dataasimpact.eu: uppdatera till aktuell version och länka GitHub Pages.
 - [ ] Testa med riktiga exporter från Web of Science, Scopus och OpenAlex (stora filer, blandade källor).

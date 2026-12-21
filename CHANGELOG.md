@@ -1,5 +1,17 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.999 (2026-12-21)
+
+**Networks**
+- Kontroller: *Analysis*, *Unit* och gränsvärden överst; övriga inställningar i en panel till höger om kartan (Display, Layout, Clusters, Colours, Nodes and labels, Positions). Kartan är högre.
+- *Color by*: kluster, medianår (standard för tid), medelår (som VOSviewers *average publication year*), i co-citering på artikelnivå även det citerade verkets år, eller ett nätverksmått. Skalan går från 5:e till 95:e percentilen; förklaring med färgskala under kartan.
+- Färgpaletter: Okabe–Ito, Tol Bright, Tol Muted och ColorBrewer Set2 för kluster (de färgblindsäkra upprepar inte färger; övriga kluster grå); Viridis, Cividis och Plasma för år och mått. Klusterpaletten gäller även i Historiograph.
+- Etiketter kan skalas med nodstorleken (standard på); *Label size* är grundstorleken. *Hide labels of smallest* döljer etiketter för de minsta noderna.
+
+**Att göra**
+- [ ] Välja färgskalans intervall för hand (t.ex. år 2015–2025) i stället för 5–95 %.
+- [ ] Färg efter år i Historiograph.
+
 ## Version 0.998 (2026-12-21)
 
 - Färre flikar: *Sources & Authors*, *Subject Map*, *Keywords* och *Top Papers* (nu *Most Cited*) är delvyer i *Overview*. Kvar som flikar: Overview, Preview, Collection, Networks, Historiograph, Cited Refs, Comparison, Indicators.

@@ -1,8 +1,8 @@
-# BiblioScope 0.998 – teknisk dokumentation
+# BiblioScope 0.999 – teknisk dokumentation
 
 Datum: 2026-12-21. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.998 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.999 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -10,9 +10,9 @@ Dokumentet beskriver hur version 0.998 är uppbyggd och hur nätverksanalyserna 
 |---|---|
 | `src/App.jsx` | Hela applikationen (React). Källan till alla byggen. |
 | `src/main.jsx`, `src/index.css` | Startpunkt och tom stilfil. |
-| `biblioscope_utv/biblioscope0998.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
+| `biblioscope_utv/biblioscope0999.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
 | `biblioscope_utv/OA-augment_dev/open-sources-augmenter.html` | Open Sources Augmenter 2.2 (fristående, ersätter `openalex-augmenter.html`, som ligger kvar). |
-| `biblioscope_utv/biblioscope03.html` … `0997.html` | Tidigare versioner, oförändrade. |
+| `biblioscope_utv/biblioscope03.html` … `0998.html` | Tidigare versioner, oförändrade. |
 | `backup/` | Säkerhetskopior av `App.jsx` före 0.4, 0.4 och 0.5. |
 | `LICENSE`, `CITATION.cff` | Licens (MIT) och citeringsuppgifter. |
 | `package.json`, `vite.config.js`, `dist/` | Vite-projektet. `dist/` är ett äldre bygge och är inte uppdaterat till 0.7. |
@@ -257,6 +257,18 @@ Funktionerna ligger i `App.jsx` (avsnittet *SOCIAL NETWORK ANALYSIS METRICS*) oc
 **Separering.** `meta.sourceSplits` är en lista med namnnycklar (`nameKey`). `aggregate(records, {sourceSplits})` skickar den till `canonicalizeSources`, där poster och versioner med en separerad namnnyckel inte kopplas via ISSN (de grupperas bara med sina egna stavningsvarianter). `sourceVariants[].keys` anger namnnycklarna i varje grupp med antal; `sourceSeparated` listar de separerade. Åtgärden `setSourceSplit(key, on)` i `EditCtx`. Samlingsfilen får `settings: {mergePrefs, sourceSplits}`, som `parseCollectionFile` läser och `handleData` lägger i `meta`.
 
 **Test (0.998).** Alla delvyer i Overview visas; regressionstesterna identiska med 0.997. *Separate* på "SUSTAINABILITY · Sustainability" tog bort gruppen ur listan över namn kopplade via ISSN och lade namnet under *Separated by you*; *Join again* återställde. Separeringen följde med en exporterad och återinläst samling. I testdata förekom de separerade namnformerna bara i databasversioner inom sammanslagna poster, så antalet tidskrifter (384) ändrades inte.
+
+## 6n. Networks: panel, färger och etiketter (0.999)
+
+**Gränssnitt.** Analys, enhet och gränsvärden överst; övriga inställningar i en högerpanel (270 px, rullbar, max kartans höjd). Kartans höjd: max(520, min(0,85 × fönsterhöjd, 0,85 × bredd)).
+
+**År per nod.** `buildAnalysisNetwork` lägger `yMed`, `yMean` (publiceringsår för posterna i nodens `docs`; i co-citering de citerande posterna) och, för co-citering på artikelnivå, `yOwn` (referensens år, eller postens år om den citerade finns i samlingen) på varje nod.
+
+**Färger.** `colorBy`: cluster | yMed | yMean | yOwn | metric:<SNA-kolumn>. Kontinuerlig skala med `d3.interpolateViridis/Cividis/Plasma` från 5:e till 95:e percentilen av nodernas värden (värden utanför får ändfärgerna). Kategoriska paletter i `CAT_PALETTES` (Okabe & Ito 2008; Tol, Bright och Muted; ColorBrewer Set2; BiblioScopes tidigare). `clusterColor` läser den valda paletten (`setClusterPalette`, delad med Historiograph via `useTabState("global.catPal")`); färgblindsäkra paletter upprepas inte, högre klusternummer blir grå. Länkar färgas efter kluster bara när noderna färgas efter kluster.
+
+**Etiketter.** `fontSize = labelSize × √(r / r_median)`, begränsad till [0,7; 2,2] × labelSize, när *Scale labels with node size* är på. `labelHide` döljer etiketter för noder med radie under motsvarande kvantil (vald nod undantagen).
+
+**Test (0.999).** Regressionstester identiska med 0.998 utom `t96_99`, där listan över inställningar har två nya val och nodernas pixelpositioner ändrats med kartans nya bredd; inställningar, zoom, positioner och val behölls. Co-citering på författare: etikettstorlek 9,4–17,2 px vid *Label size* 10, 13,2–24 px vid 14. Median år 2019–2024 (5–95 %). Okabe–Ito gav sex klusterfärger, samma färger i Historiograph.
 
 ## 6b. Klustring (0.8)
 

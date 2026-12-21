@@ -1,4 +1,4 @@
-# BiblioScope 0.998 – Student Manual
+# BiblioScope 0.999 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -154,9 +154,19 @@ Clustering does not depend on the layout. A cluster is a suggestion, not a fact:
 
 ### 5.6 Navigating and adjusting
 
+At the top you choose which network is built (*Analysis*, *Unit*, thresholds). How it is drawn is set in the panel to the right of the map, in the groups *Display*, *Layout*, *Clusters*, *Colours*, *Nodes and labels* and *Positions*.
+
 - **Zoom:** scroll. **Pan:** drag the background. **Reset zoom:** double-click.
 - **Node size by**: the number of documents/occurrences (default), or one of the metrics under *Network statistics* (see 5.7).
 - **Node size** and **Label size**: make all nodes or all labels larger or smaller.
+- **Scale labels with node size** (on by default): labels follow the node size, so large nodes get larger text. *Label size* is the base size and scales all labels. The size is *Label size* × the square root of the node's radius relative to the median node, limited to 0.7–2.2 times *Label size*.
+- **Hide labels of smallest** (0–90 %): hides the labels of the smallest nodes. A selected node keeps its label.
+- **Color by**: *Cluster* (default), publication year or a network metric.
+  - *Median publication year*: the median year of the records behind the node. The median is not affected by a few very old or very new records, unlike the mean.
+  - *Mean publication year (VOSviewer)*: the mean, as VOSviewer's *average publication year*, for comparisons.
+  - In co-citation the records behind a node are the *citing* records, so the year shows when the node is cited. For *Unit = Article* there is also *Publication year of the cited work*, the cited work's own year.
+  - The colour scale runs from the 5th to the 95th percentile of the node values, so single extreme nodes do not set the scale. Grey node: no value.
+- **Cluster palette** and **Colour scale**: choose colours. *Okabe–Ito*, *Tol Bright* and *Tol Muted* (clusters) and *Viridis* and *Cividis* (years and metrics) can be told apart also with the most common forms of colour blindness. The colour-blind safe cluster palettes do not repeat colours: clusters beyond the palette's number of colours are grey. The cluster palette also applies in the *Historiograph*.
 - **Move a node:** drag it.
 - **Nudge a node:** click it (it gets a gold outline), then use the arrow keys: 2 px per press, 10 px with Shift.
 - **Remove overlap** (slider, 0–100 %): pushes overlapping nodes apart. At 0 % the layout is shown as computed; at 100 % no circles overlap, which with large nodes spreads the map out. Values in between reduce the worst overlaps while keeping the shape of the map. The slider always starts from the computed layout (plus your own moves), so it can be moved back.
@@ -356,6 +366,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.998) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.999) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

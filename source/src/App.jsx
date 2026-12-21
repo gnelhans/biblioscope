@@ -2894,7 +2894,7 @@ function UploadScreen({onData,saved,onResume,onDiscard}){
   const handleDrop=useCallback(e=>{e.preventDefault();setDragging(false);if(e.dataTransfer.files.length)processFiles(e.dataTransfer.files);},[processFiles]);
   return(
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:40}}>
-      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.998</span></h1>
+      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.999</span></h1>
       <p style={{color:C.textDim,fontSize:14,marginTop:12,marginBottom:40,textAlign:"center",maxWidth:520,lineHeight:1.6}}>Bibliometric dashboard with local citation analysis and historiographs.<br/>Import from <span style={{color:SRC_COLORS.wos}}>Web of Science</span>, <span style={{color:SRC_COLORS.scopus}}>Scopus</span>, and <span style={{color:SRC_COLORS.openalex}}>OpenAlex</span> — or mix them.</p>
       {saved&&<div style={{width:"100%",maxWidth:560,marginBottom:20,background:C.card,border:`1px solid ${C.teal}55`,borderRadius:12,padding:"16px 20px",display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
         <div style={{flex:1,minWidth:220}}>
@@ -3012,7 +3012,7 @@ function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,
       const g=groupOf(ref);if(!g)continue;
       const cites=(unit==="article"&&ref.localIdx!=null&&records[ref.localIdx])?records[ref.localIdx].tc||0:0;
       let n=nodes.get(g);
-      if(!n){n={docs:new Set(),cites:0,label:unit==="article"?(ref.display||g):canon.label(g)};nodes.set(g,n);}
+      if(!n){n={docs:new Set(),cites:0,label:unit==="article"?(ref.display||g):canon.label(g),own:unit==="article"?(+ref.year||(ref.localIdx!=null&&records[ref.localIdx]?+records[ref.localIdx].py:0)||0):0};nodes.set(g,n);}
       for(const c of ref.citers){n.docs.add(c);if(!citerGroups.has(c))citerGroups.set(c,new Set());citerGroups.get(c).add(g);}
       n.cites=Math.max(n.cites,cites);
     }
@@ -3062,7 +3062,11 @@ function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,
       return m;};
   }
 
-  const all=[...nodes.entries()].map(([k,n])=>({k,label:n.label,docs:n.docs.size,cites:n.cites}));
+  // publication years of the records behind a node (co-citation: the citing records), for the time overlay
+  const yearsOf=n=>[...n.docs].map(i=>+(records[i]&&records[i].py)||0).filter(y=>y>1000).sort((a,b)=>a-b);
+  const yStats=n=>{const ys=yearsOf(n);if(!ys.length)return{yMed:null,yMean:null};const m=ys.length>>1;
+    return{yMed:ys.length%2?ys[m]:(ys[m-1]+ys[m])/2,yMean:ys.reduce((a,b)=>a+b,0)/ys.length};};
+  const all=[...nodes.entries()].map(([k,n])=>({k,label:n.label,docs:n.docs.size,cites:n.cites,own:n.own||null,...yStats(n)}));
   const passing=all.filter(n=>n.docs>=minDocs&&n.cites>=minCites)
     .sort((a,b)=>b.docs-a.docs||b.cites-a.cites||String(a.label).localeCompare(String(b.label)));
   const kept=passing.slice(0,maxNodes);
@@ -3074,7 +3078,7 @@ function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,
   const idOf=new Map(),used=new Map();
   for(const n of kept){const base=String(n.label);const c=used.get(base)||0;used.set(base,c+1);idOf.set(n.k,c?`${base} (${c+1})`:base);}
   const network={
-    nodes:kept.map(n=>({id:idOf.get(n.k),freq:n.docs,count:n.docs})),
+    nodes:kept.map(n=>({id:idOf.get(n.k),freq:n.docs,count:n.docs,yMed:n.yMed,yMean:n.yMean,yOwn:n.own||null})),
     links:edges.map(([k,w])=>{const[a,b]=k.split("\0");return{source:idOf.get(a),target:idOf.get(b),value:1+5*w/maxW,w};}),
     layoutLinks:allEdges.map(([k,w])=>{const[a,b]=k.split("\0");return{source:idOf.get(a),target:idOf.get(b),w};}),
   };
@@ -3238,7 +3242,20 @@ function layoutStress(N,E){
    the Louvain method (local moving + aggregation), several random starts. Clusters smaller than the
    minimum size are merged into the cluster they are most strongly linked to; isolated nodes stay unclustered. */
 const CLUSTER_PAL=["#e15759","#59a14f","#4e79a7","#edc948","#b07aa1","#76b7b2","#f28e2b","#9c755f","#ff9da7","#86bc86","#a0cbe8","#d4a6c8","#bab0ac","#8cd17d"];
-function clusterColor(c){return c<0?"#6b7280":CLUSTER_PAL[c%CLUSTER_PAL.length];}
+/* Colour palettes (0.999). Categorical ones for clusters; the colour-blind safe ones do not repeat:
+   clusters beyond the palette are grey. Okabe & Ito 2008; Tol 2021 (personal.sron.nl/~pault); ColorBrewer (Brewer). */
+const CAT_PALETTES={
+  default:{l:"BiblioScope (14, repeats)",c:CLUSTER_PAL,cycle:true},
+  okabe:{l:"Okabe–Ito (8, colour-blind safe)",c:["#E69F00","#56B4E9","#009E73","#F0E442","#0072B2","#D55E00","#CC79A7","#999999"]},
+  tolBright:{l:"Tol Bright (7, colour-blind safe)",c:["#4477AA","#EE6677","#228833","#CCBB44","#66CCEE","#AA3377","#BBBBBB"]},
+  tolMuted:{l:"Tol Muted (9, colour-blind safe)",c:["#CC6677","#332288","#DDCC77","#117733","#88CCEE","#882255","#44AA99","#999933","#AA4499"]},
+  set2:{l:"ColorBrewer Set2 (8)",c:["#66c2a5","#fc8d62","#8da0cb","#e78ac3","#a6d854","#ffd92f","#e5c494","#b3b3b3"]},
+};
+const SEQ_PALETTES={viridis:{l:"Viridis (colour-blind safe)",f:t=>d3.interpolateViridis(t)},cividis:{l:"Cividis (colour-blind safe)",f:t=>d3.interpolateCividis(t)},
+  plasma:{l:"Plasma",f:t=>d3.interpolatePlasma(t)}};
+let _catPal="default";   // shared by Networks and Historiograph; set in the Networks panel
+function setClusterPalette(k){_catPal=CAT_PALETTES[k]?k:"default";}
+function clusterColor(c){if(c==null||c<0)return"#6b7280";const P=CAT_PALETTES[_catPal]||CAT_PALETTES.default;return c<P.c.length||P.cycle?P.c[c%P.c.length]:"#6b7280";}
 
 function louvain(N,adj,k,m2,gamma,rnd){
   // adj: array of Map(j → w) (no self loops at level 0); returns community index per node
@@ -3328,7 +3345,7 @@ function layoutNetwork(network,method,opt){
 
 // Renders network positions (x, y in [-1, 1]) with zoom and pan. Nodes can be dragged, selected and nudged.
 // Positions are drawn in a separate effect so the zoom state survives while a node is dragged.
-function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null}){
+function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default"}){
   const sr=useRef(),linkSel=useRef(),nodeSel=useRef(),posRef=useRef(new Map());
   const moveRef=useRef(onMove),selRef=useRef(onSelect);
   moveRef.current=onMove;selRef.current=onSelect;
@@ -3365,11 +3382,17 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
     if(!nodeSel.current||!linkSel.current)return;
     const rF=nodeRadiusFn(network.nodes,sizeVal);
     const cl=id=>clusters?clusters.get(id):undefined;
-    nodeSel.current.select("circle").attr("r",d=>rF(d)*scale).attr("fill",d=>{const c=cl(d.id);return c==null?C.textDim:clusterColor(c);});
-    nodeSel.current.select("text").attr("font-size",labelSize).attr("dy",d=>-(rF(d)*scale+3));
-    linkSel.current.attr("stroke",d=>{const a=cl(d.source);return a!=null&&a>=0&&a===cl(d.target)?clusterColor(a):C.border;})
-      .attr("stroke-opacity",d=>{const a=cl(d.source);return a!=null&&a>=0&&a===cl(d.target)?.4:.3;});
-  },[network,w,h,clusters,scale,labelSize,sizeVal]);
+    nodeSel.current.select("circle").attr("r",d=>rF(d)*scale).attr("fill",d=>{if(colorOf)return colorOf(d.id);const c=cl(d.id);return c==null?C.textDim:clusterColor(c);});
+    // label size: fixed, or scaled with the node (square root of the radius ratio to the median node, 0.7–2.2 ×)
+    const radii=network.nodes.map(d=>rF(d)).sort((a,b)=>a-b),rMed=radii[radii.length>>1]||1;
+    const cut=labelHide>0?radii[Math.min(radii.length-1,Math.floor(labelHide*radii.length))]:-1;
+    const fs=d=>labelScale?Math.max(labelSize*0.7,Math.min(labelSize*2.2,labelSize*Math.sqrt(rF(d)/rMed))):labelSize;
+    nodeSel.current.select("text").attr("font-size",fs).attr("dy",d=>-(rF(d)*scale+3))
+      .attr("display",d=>labelHide>0&&rF(d)<cut&&d.id!==selected?"none":null);
+    const byCluster=!colorOf;
+    linkSel.current.attr("stroke",d=>{const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?clusterColor(a):C.border;})
+      .attr("stroke-opacity",d=>{const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?.4:.3;});
+  },[network,w,h,clusters,scale,labelSize,sizeVal,colorOf,labelScale,labelHide,palKey,selected]);
 
   useEffect(()=>{
     if(!sr.current||!nodeSel.current||!linkSel.current)return;
@@ -4039,6 +4062,9 @@ function IndicatorsPanel({D}){
   </div>);
 }
 
+const COLOR_BY_HELP=(k,analysis,unit)=>k==="yMed"?(analysis==="cocitation"?"Median publication year of the records that cite the node.":"Median publication year of the records behind the node.")
+  :k==="yMean"?(analysis==="cocitation"?"Mean publication year of the citing records (as VOSviewer's average publication year).":"Mean publication year of the records behind the node (as VOSviewer's average publication year).")
+  :k==="yOwn"?"Publication year of the cited work itself.":"Node metric (see Network statistics).";
 function NetworkPanel({records}){
   const[analysis,setAnalysis]=useTabState("NetworkPanel.analysis","coupling");
   const[unit,setUnit]=useTabState("NetworkPanel.unit","article");
@@ -4063,6 +4089,12 @@ function NetworkPanel({records}){
   const[sel,setSel]=useState(null);     // selected node id
   const[pathW,setPathW]=useTabState("NetworkPanel.pathW","unweighted");  // SNA: use link strength in path metrics
   const[sizeBy,setSizeBy]=useTabState("NetworkPanel.sizeBy","docs");      // node size: documents or a metric
+  const[colorBy,setColorBy]=useTabState("NetworkPanel.colorBy","cluster"); // cluster | yMed | yMean | yOwn | metric:<k>
+  const[catPal,setCatPal]=useTabState("global.catPal","default");
+  const[seqPal,setSeqPal]=useTabState("NetworkPanel.seqPal","viridis");
+  const[labelScale,setLabelScale]=useTabState("NetworkPanel.labelScale",true);
+  const[labelHide,setLabelHide]=useTabState("NetworkPanel.labelHide",0);
+  setClusterPalette(catPal);
   const[full,setFull]=useState(false);
   const[vh,setVh]=useState(typeof window!=="undefined"?window.innerHeight:800);
   const cardRef=useRef(),wr=useRef();
@@ -4088,9 +4120,23 @@ function NetworkPanel({records}){
   const netC=useMemo(()=>({...net,nodes:net.nodes.map(n=>({...n,cluster:clus.byId.get(n.id)}))}),[net,clus]);
   const sna=useMemo(()=>computeNetworkMetrics(net.nodes.map(n=>n.id),net.layoutLinks||net.links,{weighted:pathW==="weighted",clusters:clus.byId}),[net,pathW,clus]);
   const sizeVal=useMemo(()=>sizeBy==="docs"?null:new Map(sna.nodes.map(n=>[n.id,n[sizeBy]])),[sna,sizeBy]);
+  // Colour by a value (time overlay or a metric): range from the 5th to the 95th percentile, so single outliers do not set the scale
+  const effColor=colorBy==="yOwn"&&!(analysis==="cocitation"&&effUnit==="article")?"yMed":colorBy;
+  const colorScale=useMemo(()=>{
+    if(effColor==="cluster")return null;
+    const val=new Map();
+    if(effColor.startsWith("metric:")){const k=effColor.slice(7);for(const n of sna.nodes)if(n[k]!=null&&!Number.isNaN(n[k]))val.set(n.id,n[k]);}
+    else for(const n of net.nodes){const v=n[effColor];if(v!=null)val.set(n.id,v);}
+    const vs=[...val.values()].sort((a,b)=>a-b);if(!vs.length)return null;
+    const q=f=>vs[Math.min(vs.length-1,Math.max(0,Math.round(f*(vs.length-1))))];
+    let lo=q(0.05),hi=q(0.95);if(hi<=lo){lo=vs[0];hi=vs[vs.length-1];}if(hi<=lo)hi=lo+1;
+    const P=(SEQ_PALETTES[seqPal]||SEQ_PALETTES.viridis).f;
+    const col=id=>{const v=val.get(id);if(v==null)return"#6b7280";return P(Math.max(0,Math.min(1,(v-lo)/(hi-lo))));};
+    return{col,lo,hi,P,n:val.size,isYear:!effColor.startsWith("metric:")};
+  },[effColor,net,sna,seqPal]);
   // Manual positions belong to one analysis and layout; they are cleared when either changes
   useEffect(()=>{setOver({});setSel(null);},[laid]);
-  const graphH=full?Math.max(400,vh-260):Math.max(420,Math.round((w||800)*0.62));
+  const graphH=full?Math.max(400,vh-200):Math.max(520,Math.min(Math.round(vh*0.85),Math.round((w||800)*0.85)));
   const sc=Math.min(w||800,graphH)*0.44;
   const base=useMemo(()=>laid?laid.nodes.map(n=>over[n.id]?{...n,x:over[n.id].x,y:over[n.id].y}:n):[],[laid,over]);
   // positions drawn: layout + manual moves, then the chosen share of overlap removed
@@ -4124,7 +4170,8 @@ function NetworkPanel({records}){
   const btnStyle={...selStyle,cursor:"pointer"};
   const numStyle={...selStyle,width:80};
   const field=(t,el)=><label style={{display:"flex",flexDirection:"column",gap:4,fontSize:10,color:C.textDim,letterSpacing:1,textTransform:"uppercase"}}>{t}{el}</label>;
-  const slider=(t,v,set,min,max,step)=>field(`${t} ${v.toFixed(2)}`,<input type="range" min={min} max={max} step={step} value={v} onChange={e=>set(+e.target.value)} style={{width:150,accentColor:C.accent}}/>);
+  const slider=(t,v,set,min,max,step)=>field(`${t} ${v.toFixed(2)}`,<input type="range" min={min} max={max} step={step} value={v} onChange={e=>set(+e.target.value)} style={{width:"100%",accentColor:C.accent}}/>);
+  const grpT={fontSize:10.5,fontWeight:700,color:C.textBright,letterSpacing:1,textTransform:"uppercase",borderTop:`1px solid ${C.border}`,paddingTop:10,marginTop:2};
   const help=analysis==="cocitation"
     ? "Min. documents = number of citing records in the collection. Min. citations applies to the document level only (local citations)."
     : analysis==="coupling"
@@ -4150,9 +4197,29 @@ function NetworkPanel({records}){
         {field("Min. citations",<input type="number" min={0} value={minCites} onChange={e=>setMinCites(Math.max(0,+e.target.value||0))} style={numStyle}/>)}
         {field("Max. nodes",<input type="number" min={10} max={500} value={maxNodes} onChange={e=>setMaxNodes(Math.min(500,Math.max(10,+e.target.value||150)))} style={numStyle}/>)}
       </div>
-      <div style={{display:"flex",flexWrap:"wrap",gap:16,alignItems:"flex-end",marginBottom:10}}>
+      <div style={{fontSize:11,color:C.textDim,marginBottom:6}}>
+        {result.total} of {result.candidates} nodes meet the thresholds · {result.shown} selected ({filt.info.components} connected component{filt.info.components===1?"":"s"}, largest {filt.info.main} nodes; {filt.info.isolates} without links) · showing {net.nodes.length} nodes and {net.links.length} links{(net.layoutLinks||[]).length>net.links.length?` (the layout uses all ${(net.layoutLinks||[]).length})`:""}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 270px",gap:18,alignItems:"start"}}>
+      <div>
+      <div ref={wr} style={{width:"100%"}}>
+        {net.nodes.length
+          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={setSel} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal} colorOf={colorScale?colorScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal}/>)
+          :<div style={{color:C.textDim,padding:20}}>No nodes meet the thresholds.</div>}
+      </div>
+      {colorScale&&<div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:10.5,color:C.textDim}}>
+        <span style={{fontFamily:mono}}>{colorScale.isYear?Math.round(colorScale.lo):fmtNum(colorScale.lo,3)}</span>
+        <span style={{flex:"0 0 220px",height:10,borderRadius:3,background:`linear-gradient(to right, ${[0,.25,.5,.75,1].map(t=>colorScale.P(t)).join(",")})`}}/>
+        <span style={{fontFamily:mono}}>{colorScale.isYear?Math.round(colorScale.hi):fmtNum(colorScale.hi,3)}</span>
+        <span>{COLOR_BY_HELP(effColor,analysis,effUnit)} Range: 5th–95th percentile of the nodes; values outside get the end colours. Grey: no value.</span></div>}
+      <div style={{fontSize:10,color:C.textDim,opacity:.8,margin:"10px 0 4px"}}>{help}</div>
+      <div style={{fontSize:10,color:C.textDim,opacity:.8}}>{layoutHelp} {effColor==="cluster"?"Colors show clusters (VOSviewer's clustering principle; a higher resolution gives more and smaller clusters).":""} Manual positions are reset when the analysis, thresholds, layout or layout settings change.</div>
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:14,borderLeft:`1px solid ${C.border}`,paddingLeft:16,paddingRight:4,maxHeight:graphH+40,overflowY:"auto"}}>
+        <div style={grpT}>Display</div>
         {field("Show",<select value={comp} onChange={e=>setComp(e.target.value)} style={selStyle} title="Nodes without links are placed on a ring around the network when all nodes are shown">
           <option value="main">Main component</option><option value="all">All components</option><option value="full">All nodes (incl. unlinked)</option></select>)}
+        <div style={grpT}>Layout</div>
         {field("Layout",<select value={layout} onChange={e=>setLayout(e.target.value)} style={selStyle}><option value="fa2">ForceAtlas2</option><option value="vos">VOS-inspired</option><option value="stress">Stress majorization</option><option value="d3">Force (classic)</option></select>)}
         {hasSliders&&slider("Attraction",attr,setAttr,0.1,5,0.1)}
         {hasSliders&&slider("Repulsion",rep,setRep,0.1,5,0.1)}
@@ -4160,28 +4227,32 @@ function NetworkPanel({records}){
         {layout==="vos"&&field("Normalization",<select value={norm} onChange={e=>setNorm(e.target.value)} style={selStyle}><option value="assoc">Association strength</option><option value="none">None</option></select>)}
         {layout==="vos"&&field("Attraction",<select value={vosA} onChange={e=>{const v=+e.target.value;setVosA(v);if(vosR>=v)setVosR(v-1);}} style={selStyle}>{[-1,0,1,2].map(v=><option key={v} value={v}>{v}</option>)}</select>)}
         {layout==="vos"&&field("Repulsion",<select value={vosR} onChange={e=>setVosR(+e.target.value)} style={selStyle}>{[-2,-1,0,1].filter(v=>v<vosA).map(v=><option key={v} value={v}>{v}</option>)}</select>)}
-      </div>
-      <div style={{display:"flex",flexWrap:"wrap",gap:16,alignItems:"flex-end",marginBottom:10}}>
-        {field("Cluster resolution",<input type="number" min={0.05} max={10} step={0.1} value={res} onChange={e=>setRes(Math.min(10,Math.max(0.05,+e.target.value||1)))} style={numStyle}/>)}
-        {field("Min. cluster size",<input type="number" min={1} max={100} value={minCl} onChange={e=>setMinCl(Math.min(100,Math.max(1,Math.round(+e.target.value||1))))} style={numStyle}/>)}
+        <div style={grpT}>Clusters</div>
+        <div style={{display:"flex",gap:10}}>
+        {field("Resolution",<input type="number" min={0.05} max={10} step={0.1} value={res} onChange={e=>setRes(Math.min(10,Math.max(0.05,+e.target.value||1)))} style={numStyle}/>)}
+        {field("Min. size",<input type="number" min={1} max={100} value={minCl} onChange={e=>setMinCl(Math.min(100,Math.max(1,Math.round(+e.target.value||1))))} style={numStyle}/>)}</div>
+        <div style={grpT}>Colours</div>
+        {field("Color by",<select value={effColor} onChange={e=>setColorBy(e.target.value)} style={selStyle}>
+          <option value="cluster">Cluster</option>
+          <option value="yMed">{analysis==="cocitation"?"Median year of citing records":"Median publication year"}</option>
+          <option value="yMean">{analysis==="cocitation"?"Mean year of citing records (VOSviewer)":"Mean publication year (VOSviewer)"}</option>
+          {analysis==="cocitation"&&effUnit==="article"&&<option value="yOwn">Publication year of the cited work</option>}
+          {SNA_SIZE_OPTS.filter(([k])=>k!=="docs").map(([k,l])=><option key={k} value={"metric:"+k}>{l}</option>)}</select>)}
+        {effColor==="cluster"
+          ?field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle} title="Also used in the Historiograph">{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)
+          :field("Colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}
+        {effColor==="cluster"&&!(CAT_PALETTES[catPal]||{}).cycle&&clus.clusters.length>(CAT_PALETTES[catPal]||{c:[]}).c.length&&<div style={{fontSize:10,color:C.textDim}}>{clus.clusters.length} clusters, {(CAT_PALETTES[catPal]).c.length} colours: the smallest clusters are grey. Raise <i>Min. size</i> or lower the resolution.</div>}
+        <div style={grpT}>Nodes and labels</div>
         {field("Node size by",<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={selStyle} title="Documents/occurrences as before, or one of the metrics under Network statistics">{SNA_SIZE_OPTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>)}
         {slider("Node size",scale,setScale,0.3,4,0.1)}
-        {field(`Label size ${labelSize} px`,<input type="range" min={6} max={24} step={1} value={labelSize} onChange={e=>setLabelSize(+e.target.value)} style={{width:150,accentColor:C.accent}}/>)}
-      </div>
-      {manual&&<div style={{display:"flex",flexWrap:"wrap",gap:10,alignItems:"center",marginBottom:10}}>
-        {field(`Remove overlap ${Math.round(ovK*100)} %`,<input type="range" min={0} max={1} step={0.05} value={ovK} onChange={e=>setOvK(+e.target.value)} title="0 % = layout as computed; 100 % = no circles overlap" style={{width:150,accentColor:C.accent}}/>)}
+        {field(`Label size ${labelSize} px`,<input type="range" min={6} max={24} step={1} value={labelSize} onChange={e=>setLabelSize(+e.target.value)} style={{width:"100%",accentColor:C.accent}}/>)}
+        <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={labelScale} onChange={e=>setLabelScale(e.target.checked)} style={{accentColor:C.accent}}/>Scale labels with node size</label>
+        {field(`Hide labels of smallest ${Math.round(labelHide*100)} %`,<input type="range" min={0} max={0.9} step={0.05} value={labelHide} onChange={e=>setLabelHide(+e.target.value)} style={{width:"100%",accentColor:C.accent}} title="Labels of the smallest nodes are hidden (the selected node keeps its label)"/>)}
+        {manual&&<><div style={grpT}>Positions</div>
+        {field(`Remove overlap ${Math.round(ovK*100)} %`,<input type="range" min={0} max={1} step={0.05} value={ovK} onChange={e=>setOvK(+e.target.value)} title="0 % = layout as computed; 100 % = no circles overlap" style={{width:"100%",accentColor:C.accent}}/>)}
         <button onClick={()=>{setOver({});setOvK(0);}} disabled={!Object.keys(over).length&&!ovK} style={btnStyle}>Reset positions</button>
-        <span style={{fontSize:10,color:C.textDim}}>{sel?`Selected: ${sel} · arrow keys move it 2 px (Shift: 10 px)`:"Drag a node to move it. Click a node to select it, then use the arrow keys."}</span>
-      </div>}
-      <div style={{fontSize:11,color:C.textDim,marginBottom:6}}>
-        {result.total} of {result.candidates} nodes meet the thresholds · {result.shown} selected ({filt.info.components} connected component{filt.info.components===1?"":"s"}, largest {filt.info.main} nodes; {filt.info.isolates} without links) · showing {net.nodes.length} nodes and {net.links.length} links{(net.layoutLinks||[]).length>net.links.length?` (the layout uses all ${(net.layoutLinks||[]).length})`:""}
+        <span style={{fontSize:10,color:C.textDim}}>{sel?`Selected: ${sel} · arrow keys move it 2 px (Shift: 10 px)`:"Drag a node to move it. Click a node to select it, then use the arrow keys."}</span></>}
       </div>
-      <div style={{fontSize:10,color:C.textDim,opacity:.8,marginBottom:4}}>{help}</div>
-      <div style={{fontSize:10,color:C.textDim,opacity:.8,marginBottom:12}}>{layoutHelp} Colors show clusters (VOSviewer's clustering principle; a higher resolution gives more and smaller clusters). Manual positions are reset when the analysis, thresholds, layout or layout settings change.</div>
-      <div ref={wr} style={{width:"100%"}}>
-        {net.nodes.length
-          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={setSel} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal}/>)
-          :<div style={{color:C.textDim,padding:20}}>No nodes meet the thresholds.</div>}
       </div>
       {net.nodes.length>0&&<div style={{marginTop:12,fontSize:11,color:C.textDim}}>
         <div style={{marginBottom:6}}>{clus.clusters.length} cluster{clus.clusters.length===1?"":"s"}{clus.unclustered?` · ${clus.unclustered} unlinked node${clus.unclustered===1?"":"s"} (gray)`:""}</div>
@@ -4356,7 +4427,7 @@ function Dashboard({records,D,fileCount,fileLog,onReset,tab,setTab,focus,onFocus
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>
       <div style={{padding:"32px 36px 20px",borderBottom:`1px solid ${C.border}`,background:`linear-gradient(180deg,${C.cardHover} 0%,${C.bg} 100%)`}}>
         <div style={{display:"flex",alignItems:"baseline",gap:16,flexWrap:"wrap"}}>
-          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.998</span></h1>
+          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.999</span></h1>
           <span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>{recordCount.toLocaleString()} records · {fileCount} file{fileCount>1?"s":""} · {D.summary.yearRange}</span>
           <SourceBadges srcCounts={D.srcCounts} onClick={s=>openSet(`Records from ${SRC_LABELS[s]||s}`,D.records.map((r,i)=>srcsOf(r).includes(s)?i:-1).filter(i=>i>=0))}/>
           <span style={{marginLeft:"auto",fontSize:10,fontFamily:mono,color:saveState==="error"?C.rose:C.textDim}} title="The collection, including your additions, edits and removals, is kept in this browser">

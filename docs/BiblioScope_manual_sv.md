@@ -1,4 +1,4 @@
-# BiblioScope 0.998 – Instruktionsbok för studenter
+# BiblioScope 0.999 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -155,9 +155,19 @@ Klustringen beror inte på layouten. Ett kluster är ett förslag, inte ett fakt
 
 ### 5.6 Navigera och justera
 
+Överst väljs vilket nätverk som byggs (*Analysis*, *Unit*, gränsvärden). Hur det ritas ställs in i panelen till höger om kartan, i grupperna *Display*, *Layout*, *Clusters*, *Colours*, *Nodes and labels* och *Positions*.
+
 - **Zooma:** scrolla. **Panorera:** dra i bakgrunden. **Återställ zoom:** dubbelklicka.
 - **Node size by** (nodstorlek efter): antal dokument/förekomster (standard) eller ett av måtten under *Network statistics* (se 5.7).
 - **Node size** och **Label size** (nodstorlek och textstorlek): gör alla noder eller alla etiketter större eller mindre.
+- **Scale labels with node size** (påslaget som standard): etiketterna följer nodstorleken, så att stora noder får större text. *Label size* är grundstorleken och skalar alla etiketter. Storleken är *Label size* × kvadratroten av nodens radie i förhållande till mediannoden, begränsad till 0,7–2,2 gånger *Label size*.
+- **Hide labels of smallest** (0–90 %): döljer etiketterna för de minsta noderna. En vald nod behåller sin etikett.
+- **Color by** (färg efter): *Cluster* (standard), publiceringsår eller ett nätverksmått.
+  - *Median publication year*: medianåret för posterna bakom noden. Medianen påverkas inte av enstaka mycket gamla eller nya poster, till skillnad från medelvärdet.
+  - *Mean publication year (VOSviewer)*: medelvärdet, som VOSviewers *average publication year*, för jämförelser.
+  - I co-citering är posterna bakom noden de *citerande* posterna, så året visar när noden citeras. För *Unit = Article* finns också *Publication year of the cited work*, det citerade verkets eget år.
+  - Färgskalan går från 5:e till 95:e percentilen av nodernas värden, så att enstaka extrema noder inte bestämmer skalan. Grå nod: inget värde.
+- **Cluster palette** och **Colour scale**: välj färger. *Okabe–Ito*, *Tol Bright* och *Tol Muted* (kluster) samt *Viridis* och *Cividis* (år och mått) går att skilja även med de vanligaste formerna av färgblindhet. De färgblindsäkra klusterpaletterna upprepar inte färger: kluster utöver palettens antal färger blir grå. Klusterpaletten gäller även i *Historiograph*.
 - **Flytta en nod:** dra den.
 - **Finjustera en nod:** klicka på den (den får en guldfärgad kant) och använd piltangenterna: 2 px per tryck, 10 px med Shift.
 - **Remove overlap** (reglage, 0–100 %): skjuter isär noder som överlappar. Vid 0 % visas layouten som den beräknats; vid 100 % överlappar inga cirklar, vilket med stora noder sprider ut kartan. Värden däremellan minskar de värsta överlappen men behåller kartans form. Reglaget utgår alltid från den beräknade layouten (plus dina egna flyttar), så det går att dra tillbaka.
@@ -357,6 +367,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.998) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.999) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

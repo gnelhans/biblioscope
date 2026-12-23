@@ -2894,7 +2894,7 @@ function UploadScreen({onData,saved,onResume,onDiscard}){
   const handleDrop=useCallback(e=>{e.preventDefault();setDragging(false);if(e.dataTransfer.files.length)processFiles(e.dataTransfer.files);},[processFiles]);
   return(
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:40}}>
-      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9991</span></h1>
+      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9992</span></h1>
       <p style={{color:C.textDim,fontSize:14,marginTop:12,marginBottom:40,textAlign:"center",maxWidth:520,lineHeight:1.6}}>Bibliometric dashboard with local citation analysis and historiographs.<br/>Import from <span style={{color:SRC_COLORS.wos}}>Web of Science</span>, <span style={{color:SRC_COLORS.scopus}}>Scopus</span>, and <span style={{color:SRC_COLORS.openalex}}>OpenAlex</span> — or mix them.</p>
       {saved&&<div style={{width:"100%",maxWidth:560,marginBottom:20,background:C.card,border:`1px solid ${C.teal}55`,borderRadius:12,padding:"16px 20px",display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
         <div style={{flex:1,minWidth:220}}>
@@ -3012,7 +3012,7 @@ function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,
       const g=groupOf(ref);if(!g)continue;
       const cites=(unit==="article"&&ref.localIdx!=null&&records[ref.localIdx])?records[ref.localIdx].tc||0:0;
       let n=nodes.get(g);
-      if(!n){n={docs:new Set(),cites:0,label:unit==="article"?(ref.display||g):canon.label(g),own:unit==="article"?(+ref.year||(ref.localIdx!=null&&records[ref.localIdx]?+records[ref.localIdx].py:0)||0):0};nodes.set(g,n);}
+      if(!n){n={docs:new Set(),cites:0,ref:unit==="article"?ref:null,label:unit==="article"?(ref.display||g):canon.label(g),own:unit==="article"?(+ref.year||(ref.localIdx!=null&&records[ref.localIdx]?+records[ref.localIdx].py:0)||0):0};nodes.set(g,n);}
       for(const c of ref.citers){n.docs.add(c);if(!citerGroups.has(c))citerGroups.set(c,new Set());citerGroups.get(c).add(g);}
       n.cites=Math.max(n.cites,cites);
     }
@@ -3066,7 +3066,7 @@ function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,
   const yearsOf=n=>[...n.docs].map(i=>+(records[i]&&records[i].py)||0).filter(y=>y>1000).sort((a,b)=>a-b);
   const yStats=n=>{const ys=yearsOf(n);if(!ys.length)return{yMed:null,yMean:null};const m=ys.length>>1;
     return{yMed:ys.length%2?ys[m]:(ys[m-1]+ys[m])/2,yMean:ys.reduce((a,b)=>a+b,0)/ys.length};};
-  const all=[...nodes.entries()].map(([k,n])=>({k,label:n.label,docs:n.docs.size,cites:n.cites,own:n.own||null,...yStats(n)}));
+  const all=[...nodes.entries()].map(([k,n])=>({k,label:n.label,docs:n.docs.size,cites:n.cites,own:n.own||null,ref:n.ref||null,docSet:n.docs,...yStats(n)}));
   const passing=all.filter(n=>n.docs>=minDocs&&n.cites>=minCites)
     .sort((a,b)=>b.docs-a.docs||b.cites-a.cites||String(a.label).localeCompare(String(b.label)));
   const kept=passing.slice(0,maxNodes);
@@ -3078,7 +3078,11 @@ function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,
   const idOf=new Map(),used=new Map();
   for(const n of kept){const base=String(n.label);const c=used.get(base)||0;used.set(base,c+1);idOf.set(n.k,c?`${base} (${c+1})`:base);}
   const network={
-    nodes:kept.map(n=>({id:idOf.get(n.k),freq:n.docs,count:n.docs,yMed:n.yMed,yMean:n.yMean,yOwn:n.own||null})),
+    nodes:kept.map(n=>({id:idOf.get(n.k),freq:n.docs,count:n.docs,yMed:n.yMed,yMean:n.yMean,yOwn:n.own||null,
+      // what the node stands for (0.9992): a record in the collection, a cited reference, or a set of records
+      info:{unit,analysis,cites:n.cites,docIdx:[...n.docSet],
+        recIdx:unit==="article"&&analysis!=="cocitation"?+n.k:(n.ref&&n.ref.localIdx!=null?n.ref.localIdx:null),
+        ref:n.ref?{display:n.ref.display,doi:n.ref.doi||"",year:n.ref.year||null,author:n.ref.author||"",source:n.ref.source||""}:null}})),
     links:edges.map(([k,w])=>{const[a,b]=k.split("\0");return{source:idOf.get(a),target:idOf.get(b),value:1+5*w/maxW,w};}),
     layoutLinks:allEdges.map(([k,w])=>{const[a,b]=k.split("\0");return{source:idOf.get(a),target:idOf.get(b),w};}),
   };
@@ -3359,7 +3363,7 @@ function layoutNetwork(network,method,opt){
 
 // Renders network positions (x, y in [-1, 1]) with zoom and pan. Nodes can be dragged, selected and nudged.
 // Positions are drawn in a separate effect so the zoom state survives while a node is dragged.
-function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default",spheres=false}){
+function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default",spheres=false,linkStyle="straight",linkWidth="uniform",highlight=null}){
   const sr=useRef(),linkSel=useRef(),nodeSel=useRef(),posRef=useRef(new Map());
   const moveRef=useRef(onMove),selRef=useRef(onSelect);
   moveRef.current=onMove;selRef.current=onSelect;
@@ -3378,7 +3382,7 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
     const maxF=Math.max(...network.nodes.map(n=>n.freq||n.count||1));
     const rS=nodeRadiusScale(maxF);
     const color=d3.scaleOrdinal(PAL);
-    linkSel.current=g.append("g").selectAll("line").data(network.links).join("line")
+    linkSel.current=g.append("g").selectAll("path").data(network.links).join("path").attr("fill","none")
       .attr("stroke",C.border).attr("stroke-width",d=>Math.max(.5,d.value/2)).attr("stroke-opacity",.5);
     const nodeG=g.append("g").selectAll("g").data(network.nodes).join("g").style("cursor","move")
       .call(d3.drag()
@@ -3409,26 +3413,42 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
     nodeSel.current.select("circle.sh").attr("r",d=>rF(d)*scale).attr("display",spheres?null:"none");
     // label size: fixed, or scaled with the node (square root of the radius ratio to the median node, 0.7–2.2 ×)
     const radii=network.nodes.map(d=>rF(d)).sort((a,b)=>a-b),rMed=radii[radii.length>>1]||1;
-    const cut=labelHide>0?radii[Math.min(radii.length-1,Math.floor(labelHide*radii.length))]:-1;
+    // labels hidden by rank (0.9992): smallest radius first, ties broken by number of links, so it also works when all nodes are equal
+    const deg=new Map();for(const l of network.links){deg.set(l.source,(deg.get(l.source)||0)+1);deg.set(l.target,(deg.get(l.target)||0)+1);}
+    const hidden=new Set();
+    if(labelHide>0){const ord=[...network.nodes].sort((a,b)=>rF(a)-rF(b)||(deg.get(a.id)||0)-(deg.get(b.id)||0)||String(a.id).localeCompare(String(b.id)));
+      ord.slice(0,Math.floor(labelHide*ord.length)).forEach(d=>hidden.add(d.id));}
+    // neighbours of the highlighted node
+    const nb=highlight?new Set([highlight]):null;if(nb)for(const l of network.links){if(l.source===highlight)nb.add(l.target);if(l.target===highlight)nb.add(l.source);}
     const fs=d=>labelScale?Math.max(labelSize*0.7,Math.min(labelSize*2.2,labelSize*Math.sqrt(rF(d)/rMed))):labelSize;
     nodeSel.current.select("text").attr("font-size",fs).attr("dy",d=>-(rF(d)*scale+3))
-      .attr("display",d=>labelHide>0&&rF(d)<cut&&d.id!==selected?"none":null);
+      .attr("display",d=>(hidden.has(d.id)&&d.id!==selected&&!(nb&&nb.has(d.id)))?"none":null);
+    nodeSel.current.attr("opacity",d=>nb&&!nb.has(d.id)?0.12:1);
+    // link width (0.9992): uniform, the number of shared items (raw link weight), or association strength (relative to the nodes' total link weights)
+    const tot=new Map();let m2=0;for(const l of network.links){const w=l.w??1;tot.set(l.source,(tot.get(l.source)||0)+w);tot.set(l.target,(tot.get(l.target)||0)+w);m2+=w;}
+    const lv=l=>linkWidth==="count"?(l.w??1):linkWidth==="assoc"?2*m2*(l.w??1)/((tot.get(l.source)||1)*(tot.get(l.target)||1)):1;
+    const lmax=network.links.reduce((a,l)=>Math.max(a,lv(l)),1e-9);
+    const wS=d3.scaleSqrt().domain([0,lmax]).range([0.3,5]);
+    const lw=l=>linkWidth==="uniform"?0.8:wS(lv(l));
     const byCluster=!colorOf;
-    linkSel.current.attr("stroke",d=>{const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?clusterColor(a):C.border;})
-      .attr("stroke-opacity",d=>{const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?.4:.3;});
-  },[network,w,h,clusters,scale,labelSize,sizeVal,colorOf,labelScale,labelHide,palKey,selected,spheres]);
+    const inc=d=>!nb||(d.source===highlight||d.target===highlight);
+    linkSel.current.attr("stroke",d=>{if(nb&&inc(d))return C.accent;const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?clusterColor(a):C.border;})
+      .attr("stroke-width",d=>lw(d)*(nb&&inc(d)?1.4:1))
+      .attr("stroke-opacity",d=>{if(nb)return inc(d)?.85:.04;const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?.4:.3;});
+  },[network,w,h,clusters,scale,labelSize,sizeVal,colorOf,labelScale,labelHide,palKey,selected,spheres,linkWidth,highlight]);
 
   useEffect(()=>{
     if(!sr.current||!nodeSel.current||!linkSel.current)return;
     const P=new Map(pos.map(n=>[n.id,n]));
     posRef.current=P;
     const X=x=>w/2+x*sc,Y=y=>h/2+y*sc;
-    linkSel.current
-      .attr("x1",d=>X(P.get(d.source).x)).attr("y1",d=>Y(P.get(d.source).y))
-      .attr("x2",d=>X(P.get(d.target).x)).attr("y2",d=>Y(P.get(d.target).y));
+    // straight lines or arcs (0.9992): an arc bends to the same side seen from the source, by 20 % of its length
+    linkSel.current.attr("d",d=>{const a=P.get(d.source),b=P.get(d.target);const x1=X(a.x),y1=Y(a.y),x2=X(b.x),y2=Y(b.y);
+      if(linkStyle!=="curved")return `M${x1},${y1}L${x2},${y2}`;
+      const mx=(x1+x2)/2,my=(y1+y2)/2,dx=x2-x1,dy=y2-y1;const cx=mx-dy*0.2,cy=my+dx*0.2;return `M${x1},${y1}Q${cx},${cy} ${x2},${y2}`;});
     nodeSel.current.attr("transform",d=>{const p=P.get(d.id);return `translate(${X(p.x)},${Y(p.y)})`;})
       .select("circle.nd").attr("stroke",d=>d.id===selected?C.accent:(spheres?"none":C.bg)).attr("stroke-width",d=>d.id===selected?3:1.5);
-  },[pos,selected,w,h,sc,spheres]);
+  },[pos,selected,w,h,sc,spheres,linkStyle]);
 
   return <svg ref={sr} width={w} height={h} style={{display:"block",maxWidth:"100%"}}/>;
 }
@@ -4086,10 +4106,37 @@ function IndicatorsPanel({D}){
   </div>);
 }
 
+/* Pop-up for a clicked node (0.9992): the reference with a DOI link for documents, the records behind other nodes,
+   and highlighting of the node's links */
+function NodePopup({node,records,highlighted,onHighlight,onOpen,onClose,unit,nNb}){
+  const info=node.info||{};const r=info.recIdx!=null?records[info.recIdx]:null;
+  const doiOf=d=>String(d||"").replace(/^https?:\/\/(dx\.)?doi\.org\//i,"").trim();
+  const doi=doiOf(r?r.di:info.ref&&info.ref.doi);
+  const small={...btnBase,background:"transparent",border:`1px solid ${C.border}`,fontSize:10.5,padding:"3px 9px"};
+  const n=info.docIdx?info.docIdx.length:0;const cit=info.analysis==="cocitation";
+  return<div onClick={e=>e.stopPropagation()} style={{position:"absolute",top:8,right:8,width:310,zIndex:5,background:C.card,border:`1px solid ${C.border}`,borderRadius:8,padding:"10px 12px",boxShadow:"0 8px 28px rgba(0,0,0,.35)",fontSize:11.5,color:C.text,lineHeight:1.5}}>
+    <div style={{display:"flex",gap:8,alignItems:"flex-start"}}>
+      <div style={{flex:1,fontWeight:700,color:C.textBright,wordBreak:"break-word"}}>{node.id}</div>
+      <button onClick={onClose} title="Close" style={{...small,padding:"0 6px",color:C.textDim}}>✕</button></div>
+    {r?<div style={{marginTop:6}}>
+        <div>{(r.au||[]).slice(0,3).join("; ")}{(r.au||[]).length>3?" et al.":""}{r.py?` (${r.py})`:""}</div>
+        <div style={{color:C.textBright}}>{r.ti}</div>
+        <div style={{color:C.textDim,fontStyle:"italic"}}>{[r.so,r.vl&&`${r.vl}`,r.is&&`(${r.is})`,r.bp&&`${r.bp}${r.ep?"–"+r.ep:""}`].filter(Boolean).join(", ")}</div>
+        <div style={{fontFamily:mono,fontSize:10.5,color:C.textDim,marginTop:2}}>{r.tc!=null?`${r.tc} citations in the database`:""}</div></div>
+      :info.ref?<div style={{marginTop:6}}><div>{info.ref.display}</div><div style={{color:C.textDim,fontSize:10.5}}>Cited reference, not in the collection.</div></div>
+      :<div style={{marginTop:6,color:C.textDim}}>{cit?`Cited by ${n} record${n===1?"":"s"} in the collection`:`${n} record${n===1?"":"s"}`}{info.cites?` · ${info.cites.toLocaleString()} citations`:""}</div>}
+    <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}}>
+      {doi&&<a href={`https://doi.org/${doi}`} target="_blank" rel="noopener noreferrer" style={{...small,color:C.accent,textDecoration:"none"}} title={doi}>DOI ↗</a>}
+      {r&&<button onClick={()=>onOpen({idx:info.recIdx})} style={{...small,color:C.textBright}}>Open record</button>}
+      {!r&&n>0&&<button onClick={()=>onOpen({set:{title:`${node.id} · ${cit?"citing records":"records"} · ${n}`,indices:info.docIdx}})} style={{...small,color:C.textBright}}>{cit?"Citing records":"Records"} ({n})</button>}
+      <button onClick={onHighlight} style={{...small,color:highlighted?C.bg:C.accent,background:highlighted?C.accent:"transparent"}} title="Show only this node's links and neighbours">{highlighted?"✓ ":""}Highlight links ({nNb})</button>
+    </div>
+  </div>;
+}
 const COLOR_BY_HELP=(k,analysis,unit)=>k==="yMed"?(analysis==="cocitation"?"Median publication year of the records that cite the node.":"Median publication year of the records behind the node.")
   :k==="yMean"?(analysis==="cocitation"?"Mean publication year of the citing records (as VOSviewer's average publication year).":"Mean publication year of the records behind the node (as VOSviewer's average publication year).")
   :k==="yOwn"?"Publication year of the cited work itself.":"Node metric (see Network statistics).";
-function NetworkPanel({records}){
+function NetworkPanel({records,hc}){
   const[analysis,setAnalysis]=useTabState("NetworkPanel.analysis","coupling");
   const[unit,setUnit]=useTabState("NetworkPanel.unit","article");
   const[minDocs,setMinDocs]=useTabState("NetworkPanel.minDocs",1);
@@ -4117,7 +4164,11 @@ function NetworkPanel({records}){
   const[stressW,setStressW]=useTabState("NetworkPanel.stressW",false);   // stress: use link strength
   const[stressA,setStressA]=useTabState("NetworkPanel.stressA",2);       // stress: weight exponent α
   const[stressI,setStressI]=useTabState("NetworkPanel.stressI",300);     // stress: iterations
-  const[spheres,setSpheres]=useTabState("NetworkPanel.spheres",false);   // draw nodes as shaded spheres // cluster | yMed | yMean | yOwn | metric:<k>
+  const[spheres,setSpheres]=useTabState("NetworkPanel.spheres",false);   // draw nodes as shaded spheres
+  const[linkStyle,setLinkStyle]=useTabState("NetworkPanel.linkStyle","straight");   // straight | curved
+  const[linkWidth,setLinkWidth]=useTabState("NetworkPanel.linkWidth","count");      // uniform | count | assoc
+  const[hl,setHl]=useState(null);           // node whose neighbours are highlighted
+  const[nodeRecView,setNodeRecView]=useState(null); // cluster | yMed | yMean | yOwn | metric:<k>
   const[catPal,setCatPal]=useTabState("global.catPal","default");
   const[seqPal,setSeqPal]=useTabState("NetworkPanel.seqPal","viridis");
   const[labelScale,setLabelScale]=useTabState("NetworkPanel.labelScale",true);
@@ -4230,9 +4281,12 @@ function NetworkPanel({records}){
       </div>
       <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 270px",gap:18,alignItems:"start"}}>
       <div>
-      <div ref={wr} style={{width:"100%"}}>
+      <div ref={wr} style={{width:"100%",position:"relative"}}>
+        {nodeRecView&&<RecordOverlay view={nodeRecView} setView={setNodeRecView} records={records} hc={hc}/>}
+        {sel&&layout!=="d3"&&(()=>{const n=net.nodes.find(x=>x.id===sel);return n?<NodePopup node={n} records={records} highlighted={hl===sel} onHighlight={()=>setHl(h=>h===sel?null:sel)}
+          onOpen={v=>setNodeRecView(v)} onClose={()=>{setSel(null);setHl(null);}} unit={effUnit} nNb={net.links.filter(l=>l.source===sel||l.target===sel).length}/>:null;})()}
         {net.nodes.length
-          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={setSel} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal} colorOf={colorScale?colorScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres}/>)
+          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal} colorOf={colorScale?colorScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres} linkStyle={linkStyle} linkWidth={linkWidth} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}/>)
           :<div style={{color:C.textDim,padding:20}}>No nodes meet the thresholds.</div>}
       </div>
       {colorScale&&<div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:10.5,color:C.textDim}}>
@@ -4276,6 +4330,11 @@ function NetworkPanel({records}){
           ?field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle} title="Also used in the Historiograph">{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)
           :field("Colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}
         {effColor==="cluster"&&!(CAT_PALETTES[catPal]||{}).cycle&&clus.clusters.length>(CAT_PALETTES[catPal]||{c:[]}).c.length&&<div style={{fontSize:10,color:C.textDim}}>{clus.clusters.length} clusters, {(CAT_PALETTES[catPal]).c.length} colours: the smallest clusters are grey. Raise <i>Min. size</i> or lower the resolution.</div>}
+        <div style={grpT}>Links</div>
+        {field("Link shape",<select value={linkStyle} onChange={e=>setLinkStyle(e.target.value)} style={selStyle}><option value="straight">Straight</option><option value="curved">Curved (arcs)</option></select>)}
+        {field("Link width by",<select value={linkWidth} onChange={e=>setLinkWidth(e.target.value)} style={selStyle} title="Width on a square-root scale from the thinnest to the strongest link shown">
+          <option value="count">{analysis==="coupling"?"Shared references (link count)":analysis==="cocitation"?"Co-citations (link count)":analysis==="keywords"?"Co-occurrences (link count)":"Shared records (link count)"}</option>
+          <option value="assoc">Association strength (relative)</option><option value="uniform">Uniform</option></select>)}
         <div style={grpT}>Nodes and labels</div>
         {field("Node size by",<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={selStyle} title="Documents/occurrences as before, or one of the metrics under Network statistics">{SNA_SIZE_OPTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>)}
         {slider("Node size",scale,setScale,0.3,4,0.1)}
@@ -4462,7 +4521,7 @@ function Dashboard({records,D,fileCount,fileLog,onReset,tab,setTab,focus,onFocus
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>
       <div style={{padding:"32px 36px 20px",borderBottom:`1px solid ${C.border}`,background:`linear-gradient(180deg,${C.cardHover} 0%,${C.bg} 100%)`}}>
         <div style={{display:"flex",alignItems:"baseline",gap:16,flexWrap:"wrap"}}>
-          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9991</span></h1>
+          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9992</span></h1>
           <span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>{recordCount.toLocaleString()} records · {fileCount} file{fileCount>1?"s":""} · {D.summary.yearRange}</span>
           <SourceBadges srcCounts={D.srcCounts} onClick={s=>openSet(`Records from ${SRC_LABELS[s]||s}`,D.records.map((r,i)=>srcsOf(r).includes(s)?i:-1).filter(i=>i>=0))}/>
           <span style={{marginLeft:"auto",fontSize:10,fontFamily:mono,color:saveState==="error"?C.rose:C.textDim}} title="The collection, including your additions, edits and removals, is kept in this browser">
@@ -4503,7 +4562,7 @@ function Dashboard({records,D,fileCount,fileLog,onReset,tab,setTab,focus,onFocus
         {tab==="preview"&&<div style={{display:"flex",flexDirection:"column",gap:24}}><SourcesPanel D={D} fileLog={fileLog} openSet={openSet}/><SourceVariantsCard variants={D.sourceVariants} separated={D.sourceSeparated}/></div>}
         {tab==="collection"&&<CollectionPanel D={D} focus={focus} onFocusDone={onFocusDone}/>}
 
-        {tab==="network"&&<NetworkPanel records={D.records}/>}
+        {tab==="network"&&<NetworkPanel records={D.records} hc={hc}/>}
         {tab==="histcite"&&<HistCitePanel hc={hc} records={D.records}/>}
         {tab==="citedrefs"&&<CitedRefsPanel D={D}/>}
         {tab==="comparison"&&<ComparisonPanel D={D}/>}

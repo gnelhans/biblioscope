@@ -1,8 +1,8 @@
-# BiblioScope 0.9991 – teknisk dokumentation
+# BiblioScope 0.9992 – teknisk dokumentation
 
-Datum: 2026-12-23. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
+Datum: 2026-12-24. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.9991 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.9992 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -10,9 +10,9 @@ Dokumentet beskriver hur version 0.9991 är uppbyggd och hur nätverksanalyserna
 |---|---|
 | `src/App.jsx` | Hela applikationen (React). Källan till alla byggen. |
 | `src/main.jsx`, `src/index.css` | Startpunkt och tom stilfil. |
-| `biblioscope_utv/biblioscope09991.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
+| `biblioscope_utv/biblioscope09992.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
 | `biblioscope_utv/OA-augment_dev/open-sources-augmenter.html` | Open Sources Augmenter 2.2 (fristående, ersätter `openalex-augmenter.html`, som ligger kvar). |
-| `biblioscope_utv/biblioscope03.html` … `0999.html` | Tidigare versioner, oförändrade. |
+| `biblioscope_utv/biblioscope03.html` … `09991.html` | Tidigare versioner, oförändrade. |
 | `backup/` | Säkerhetskopior av `App.jsx` före 0.4, 0.4 och 0.5. |
 | `LICENSE`, `CITATION.cff` | Licens (MIT) och citeringsuppgifter. |
 | `package.json`, `vite.config.js`, `dist/` | Vite-projektet. `dist/` är ett äldre bygge och är inte uppdaterat till 0.7. |
@@ -281,6 +281,18 @@ Funktionerna ligger i `App.jsx` (avsnittet *SOCIAL NETWORK ANALYSIS METRICS*) oc
 **Bygge.** Från och med 0.9991 byggs filen med repots skript (`source/scripts/build-single-file.cjs`, beroenden från npm). Filen blev 782 kB mot 735 kB för 0.999; trolig orsak är nyare versioner av React och d3 från npm (inte kontrollerat).
 
 **Test (0.9991).** Ett nytt regressionsskript (inläsning av WoS + Scopus + OpenAlex; Overview med alla delvyer, Preview, fyra nätverk med positioner och nätverksmått, Historiograph, Cited Refs, Indicators, Comparison, Collection) gav identisk utdata för 0.999 och 0.9991. Stress: positionerna ändrades med *Use link strength*, α = 0 och 1000 iterationer. Klot: 150 skuggningscirklar, en gradient.
+
+## 6p. Nodruta, länkar och etiketter (0.9992)
+
+**Nodinformation.** `buildAnalysisNetwork` lägger `info` på varje nod: `unit`, `analysis`, `cites`, `docIdx` (posterna bakom noden; i co-citering de citerande), `recIdx` (posten när noden är ett dokument i samlingen, även citerade referenser som finns i samlingen) och `ref` (visningstext, DOI, år för citerade referenser). `NodePopup` visar referens, DOI-länk (`https://doi.org/…`), *Open record* eller postlista (`RecordOverlay`, med `hc` från Dashboard) och *Highlight links*.
+
+**Markering.** `highlight` i `StaticNetwork`: grannar via de visade länkarna; övriga noder får opacitet 0,12, övriga länkar 0,04; nodens länkar i accentfärg och 1,4 × bredd. Markeringen följer en ny vald nod och tas bort vid klick på bakgrunden.
+
+**Länkar.** Ritas som `path`: rak linje eller kvadratisk båge med kontrollpunkt vinkelrätt från mitten, 20 % av längden, alltid åt samma håll sett från källan. Bredd (`linkWidth`): `count` = länkens råvikt `w`; `assoc` = 2m·w/(k_i·k_j) med k = nodens summa av vikter över visade länkar och m = summan av alla visade vikter; `uniform` = 0,8 px. Kvadratrotsskala 0,3–5 px.
+
+**Etiketter.** *Hide labels of smallest* rangordnar noderna efter radie, sedan antal visade länkar, sedan namn, och döljer den minsta andelen. Tidigare jämfördes med en radiegräns, vilket inte dolde något när alla noder var lika stora (t.ex. koppling på artikelnivå).
+
+**Test (0.9992).** Regressionsskriptet gav identisk utdata med 0.9991. Koppling på artikelnivå, 50 %: 71 av 143 etiketter dolda (tidigare 0). Nodruta för en artikel med DOI-länk (https://doi.org/10.1016/j.wpi.2024.102279) och *Open record*; för en co-citerad författare *Citing records (171)*. *Highlight links*: 140 noder nedtonade, 2 länkar framhävda. Länkbredd: 22 olika bredder efter antal, 158 efter association strength, 1 vid lika bredd. Bågar: 1 500 av 1 500 länkar.
 
 ## 6b. Klustring (0.8)
 

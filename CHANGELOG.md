@@ -1,5 +1,15 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.9992 (2026-12-24)
+
+**Networks**
+- Klick på en nod öppnar en ruta: för dokument referensen med länk *DOI ↗* och *Open record*; för citerade referenser utanför samlingen referensen och DOI; för övriga noder antal poster och citeringar och en postlista. *Highlight links* visar bara nodens länkar och grannar.
+- *Link shape*: raka linjer eller bågar. *Link width by*: antal (gemensamma referenser, co-citeringar, samförekomster eller poster), association strength eller lika bredd.
+- Rättat: *Hide labels of smallest* dolde inga etiketter när alla noder var lika stora (t.ex. koppling på artikelnivå). Noderna rangordnas nu efter storlek och därefter antal länkar.
+
+**Att göra**
+- [ ] Länkar: kantbuntning (edge bundling) och visning av bara de starkaste länkarna per nod (backbone).
+
 ## Version 0.9991 (2026-12-23)
 
 **Networks**

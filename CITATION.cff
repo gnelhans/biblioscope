@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use BiblioScope in your research, please cite it as below."
 title: "BiblioScope: a browser-based tool for bibliometric analysis and network mapping"
 type: software
-version: "0.9991"
-date-released: 2026-12-23
+version: "0.9992"
+date-released: 2026-12-24
 license: MIT
 authors:
   - family-names: Eklund

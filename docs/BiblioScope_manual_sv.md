@@ -1,4 +1,4 @@
-# BiblioScope 0.9993 – Instruktionsbok för studenter
+# BiblioScope 0.9994 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -187,6 +187,21 @@ Klustringen beror inte på layouten. Ett kluster är ett förslag, inte ett fakt
 - **Full screen:** visar nätverket över hela skärmen. Avsluta med knappen eller Esc.
 
 Manuella flyttar försvinner när du ändrar analys, gränsvärden, layout eller en layoutinställning (men inte när du ändrar klustring, nodstorlek eller textstorlek). Justera kartan sist, precis innan du tar en skärmbild.
+
+### 5.6b Matrisvy
+
+Ovanför kartan växlar **View** mellan *Map* (karta) och *Matrix* (matris). I matrisen är varje rad och varje kolumn en nod, och cellen där två av dem möts färgas efter länken mellan dem (mörkt = svag, gult = stark; kvadratrotsskala med toppen vid cellernas 95:e percentil). Matrisen ritar varje länk utan överlapp och förblir därför läsbar för täta nätverk där kartan blir ett nystan av linjer. Den använder alla länkar, även dem som kartan utelämnar av hastighetsskäl.
+
+- **Rows and columns** (rader och kolumner): *Nodes* (noder) eller *Clusters (aggregated)*: en rad per kluster, där en cell summerar länkarna mellan två kluster och diagonalen innehåller länkarna inom varje kluster.
+- **Order** (ordning, för noder): *Cluster, related nodes together* (standard): klustren störst först, och inom varje kluster är varje ny rad den nod som är starkast länkad till raderna närmast före, så att starka länkar samlas nära diagonalen. Dessutom *Total link strength* (total länkstyrka), *Name (A–Z)* och *Median year* (medianår).
+- **Fit to window** (anpassa till fönstret): påslaget ryms hela matrisen i fönstret; när raderna är för smala för etiketter visas bara klusternummer (C1, C2 …). Avslaget får varje rad plats för sin etikett och matrisen går att scrolla.
+- **Cell value** (cellvärde; samma inställning som *Link width by* på kartan): antal gemensamma enheter, association strength (i förhållande till nodernas eller klustrens totala länkstyrka; på klusternivå betyder värden över 1 fler länkar än förväntat) eller bara om länk finns.
+- *Strongest links per node* och *Links shown* döljer svaga celler på samma sätt som på kartan.
+- **Håll muspekaren** över en cell för att se båda noderna, länkvikten och association strength; över en radetikett för noden.
+- **Klicka** på en rad eller cell för att öppna nodens ruta (som på kartan); *Highlight links* tonar ned alla rader och kolumner utom nodens egna.
+- **⬇ PNG** sparar matrisen som bild; **⬇ CSV** sparar de visade värdena som tabell (rader och kolumner i den visade ordningen).
+
+Så läser du den: ett tätt kvadratiskt block på diagonalen är ett sammanhållet kluster. Färgade celler långt från diagonalen är länkar mellan kluster; en rad med många färgade celler i alla block är en nod som binder samman fältet.
 
 ### 5.7 Nätverksmått (Network statistics)
 
@@ -380,6 +395,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9993) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9994) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

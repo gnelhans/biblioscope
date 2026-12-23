@@ -1,7 +1,7 @@
 {
   "name": "biblioscope",
   "private": true,
-  "version": "0.9.993",
+  "version": "0.9.994",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -36,5 +36,5 @@
     "type": "git",
     "url": "https://github.com/gnelhans/biblioscope"
   },
-  "author": "Gustaf Nelhans"
+  "author": "Johan Eklund and Gustaf Nelhans"
 }

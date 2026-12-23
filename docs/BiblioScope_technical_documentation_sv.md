@@ -1,8 +1,8 @@
-# BiblioScope 0.9993 – teknisk dokumentation
+# BiblioScope 0.9994 – teknisk dokumentation
 
 Datum: 2026-12-24. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.9993 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.9994 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -305,6 +305,22 @@ Funktionerna ligger i `App.jsx` (avsnittet *SOCIAL NETWORK ANALYSIS METRICS*) oc
 **Nodrapport.** `downloadNodeReport` skapar en fristående HTML-fil `biblioscope_<id>_network.html`. Bilden är en klon av kartans SVG där nedtonade och dolda element tagits bort och viewBox beskurits till de återstående noderna. Tabellen över dataset och karta tar poster, år, källor, analys och enhet, gränsvärden, kartans noder, länkar, kluster och layout samt den valda nodens antal länkar och summerade länkvikt. Noderna listas med den valda först och grannarna efter länkvikt. Dokument: referens med DOI, LCS (`hc.papers`) och GCS (postens citeringar i databasen). Citerade referenser utanför samlingen: visningstext och DOI. Övriga enheter: antal poster och de tio mest citerade posterna.
 
 **Test (0.9993).** Regressionsskriptet gav samma utdata som 0.9992 utom den nya väljaren *Links* i Historiograph; en rad i slutet av Historiograph-dumpen kortades därför att dumpen kapas vid 3 000 tecken. WoS-filen (369 poster), koppling på artikelnivå (1 500 länkar): *Links shown* 20 % → 300 synliga; *Strongest links per node* 2 → 183; *Bundled by cluster* → 1 500 buntade länkar. Historiograph: *Tapered* 32 fyllda länkar och inga pilar, *Plain lines* inga pilar. Rapport för Linnenluecke 2020 (6 grannar): bild med 7 noder, 7 referenser med LCS och GCS, 7 DOI-länkar. Inga JavaScript-fel.
+
+## 6r. Matrisvy (0.9994)
+
+**Data.** `buildMatrix(net, clus, {value, order, level, linkShare, backbone})` använder `net.layoutLinks` (alla länkar mellan de valda noderna, inte bara de upp till 1 500 som kartan ritar). Länkstyrka och länkfilter kommer från samma hjälpfunktioner som kartan (`linkStrengthFn`, `filterLinks`), så *Strongest links per node* och *Links shown* ger samma urval i båda vyerna. Cellvärde: `count` = vikten w; `assoc` = 2m·w/(k_i·k_j); `uniform` = 1.
+
+**Ordning.** `matrixOrder`: `cluster` = klustren i storleksordning (som `clusterNetwork` numrerar dem), oklustrade sist; inom klustret en girig kedja som börjar i noden med störst total länkstyrka och sedan lägger till den oplacerade nod som har störst viktad länk till de tre senast placerade (vikter 1, 1/2, 1/3). Bryts kedjan (ingen länk) börjar en ny från den starkaste återstående noden. `degree` = total länkstyrka, fallande; `name` = alfabetiskt; `year` = medianår, stigande. Ordningen är en enkel seriering, inte optimal (jfr Ghoniem, Fekete & Castagliola 2004 om matriser för täta grafer).
+
+**Klusternivå.** W_ab = summan av w över visade länkar mellan kluster a och b (W_aa = inom a); K_a = summan av vikter över länkar med minst en ände i a (inomklusterlänkar räknas för båda ändar); m = summan av alla visade vikter. Cellvärde: `count` = W_ab, `assoc` = 2m·W_ab/(K_a·K_b), `uniform` = antal länkar.
+
+**Ritning.** Canvas (`devicePixelRatio`, 1 när matrisen är större än 3 000 px). Färg = sekventiell palett i punkten 0,08 + 0,92·√min(1, v/v95), där v95 är 95:e percentilen av de visade cellvärdena. Klusterblock på diagonalen med klusterfärg (10 % fyllning, kant), färgremsor längs axlarna, nodens klusterfärg i diagonalcellen. Etiketter visas när cellen är minst 0,85 × etikettstorleken; annars klusternummer. *Fit to window* av: cellstorlek = etikettstorlek + 2 px, behållaren scrollar. Markerad nod: grannar via visade länkar; övriga celler 18 % opacitet.
+
+**Export.** PNG av canvasen på mörk bakgrund. CSV: symmetrisk matris med etiketter, de visade cellvärdena, tom cell = ingen visad länk; diagonalen tom på nodnivå.
+
+**Test (0.9994).** Regressionsskriptet gav samma utdata som 0.9993 (kartan oförändrad efter att länkfiltret flyttats till `filterLinks`). WoS-filen, co-citering av författare (150 noder, 2 911 länkar): matris på nodnivå, verktygstips (nodpar, länkvikt, association strength), klick öppnar nodrutan, ingen *Report*-knapp i matrisvyn. Klusternivå: 6 × 6, verktygstips "102 links · total weight 117 · association strength 0.42" för kluster 2 × 3; CSV 7 rader (rubrik + 6). *Fit to window* av: canvas 1 942 px bred med etiketter. Nyckelord, 400 noder och 4 614 länkar: omsortering ca 0,3 s. Inga JavaScript-fel.
+
+Ghoniem, M., Fekete, J.-D., & Castagliola, P. (2004). A comparison of the readability of graphs using node-link and matrix-based representations. *IEEE Symposium on Information Visualization*, 17–24.
 
 ## 6b. Klustring (0.8)
 

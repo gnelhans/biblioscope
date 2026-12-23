@@ -1,4 +1,4 @@
-# BiblioScope 0.9993 – Student Manual
+# BiblioScope 0.9994 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -186,6 +186,21 @@ At the top you choose which network is built (*Analysis*, *Unit*, thresholds). H
 - **Full screen**: shows the network on the whole screen. Leave with the button or Esc.
 
 Manual moves are lost when you change the analysis, thresholds, layout or a layout setting (not when you change clustering, node size or label size). Adjust the map last, just before taking a screenshot.
+
+### 5.6b Matrix view
+
+Above the map, **View** switches between *Map* and *Matrix*. In the matrix each row and each column is a node, and the cell where two of them meet is coloured by the link between them (darker = weaker, yellow = stronger; square-root scale, with the top at the 95th percentile of the cells). The matrix draws every link without overlap, so it stays readable for dense networks where the map becomes a tangle of lines. It uses all links, also those the map leaves out for speed.
+
+- **Rows and columns**: *Nodes*, or *Clusters (aggregated)*: one row per cluster, where a cell sums the links between two clusters and the diagonal holds the links inside each cluster.
+- **Order** (nodes): *Cluster, related nodes together* (default): clusters largest first, and inside each cluster every next row is the node most strongly linked to the rows just before it, so strong links gather near the diagonal. Also *Total link strength*, *Name (A–Z)* and *Median year*.
+- **Fit to window**: on, the whole matrix fits the window; when the rows are too narrow for their labels, only cluster numbers (C1, C2 …) are shown. Off, every row gets room for its label and the matrix scrolls.
+- **Cell value** (the same setting as *Link width by* on the map): the number of shared items, association strength (relative to the nodes' or clusters' total link strength; at cluster level, values above 1 mean more links than expected) or presence only.
+- *Strongest links per node* and *Links shown* hide weak cells in the same way as on the map.
+- **Hover** a cell for both nodes, the link weight and the association strength; hover a row label for the node.
+- **Click** a row or a cell to open the node's box (as on the map); *Highlight links* dims all rows and columns except the node's own.
+- **⬇ PNG** saves the matrix as an image; **⬇ CSV** saves the values shown as a table (rows and columns in the order shown).
+
+How to read it: a dense square block on the diagonal is a coherent cluster. Coloured cells far from the diagonal are links between clusters; a row with many coloured cells across all blocks is a node that connects the field.
 
 ### 5.7 Network statistics
 
@@ -379,6 +394,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9993) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9994) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

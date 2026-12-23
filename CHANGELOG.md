@@ -1,5 +1,17 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.9994 (2026-12-24)
+
+**Networks**
+- *View*: *Map* eller *Matrix*. Matrisvyn visar varje nod som rad och kolumn och länkarna som färgade celler; alla länkar ritas, utan överlapp.
+- Nod- eller klusternivå (*Rows and columns*); ordning efter kluster (relaterade noder intill varandra), total länkstyrka, namn eller medianår; *Fit to window* eller scrollbar matris med etiketter.
+- Verktygstips med länkvikt och association strength; klick öppnar nodrutan; *Highlight links* tonar ned övriga rader och kolumner; export till PNG och CSV.
+- Länkfiltren (*Strongest links per node*, *Links shown*) gäller både karta och matris (gemensam kod).
+
+**Att göra**
+- [ ] Matris: fasta etiketter när matrisen scrollas.
+- [ ] Matris: bättre seriering inom kluster (t.ex. optimal lövordning).
+
 ## Version 0.9993 (2026-12-24)
 
 **Networks**
@@ -39,7 +51,7 @@
 - [ ] Jämförelse på samma karta (grupp A och B från Comparison, divergerande färgskala).
 - [ ] Kartans osäkerhet (upprepade körningar; halo för noder som byter kluster, spridningsyta för position).
 - [ ] Territorier (Voronoi-regioner per kluster, nyckelord som namn).
-- [ ] Matrisvy för täta nätverk.
+- [x] Matrisvy för täta nätverk. Klart i 0.9994.
 - [ ] Tidsanimering med fast layout.
 
 ## Version 0.999 (2026-12-21)

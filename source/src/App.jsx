@@ -3271,7 +3271,7 @@ function layoutStress(N,E,opt={}){
    the Louvain method (local moving + aggregation), several random starts. Clusters smaller than the
    minimum size are merged into the cluster they are most strongly linked to; isolated nodes stay unclustered. */
 const CLUSTER_PAL=["#e15759","#59a14f","#4e79a7","#edc948","#b07aa1","#76b7b2","#f28e2b","#9c755f","#ff9da7","#86bc86","#a0cbe8","#d4a6c8","#bab0ac","#8cd17d"];
-const BS_VERSION="0.9993";   // shown in reports; keep in step with the header and package.json
+const BS_VERSION="0.9994";   // shown in reports; keep in step with the header and package.json
 /* Colour palettes (0.999). Categorical ones for clusters; the colour-blind safe ones do not repeat:
    clusters beyond the palette are grey. Okabe & Ito 2008; Tol 2021 (personal.sron.nl/~pault); ColorBrewer (Brewer). */
 const CAT_PALETTES={
@@ -3375,6 +3375,21 @@ function layoutNetwork(network,method,opt){
 
 // Renders network positions (x, y in [-1, 1]) with zoom and pan. Nodes can be dragged, selected and nudged.
 // Positions are drawn in a separate effect so the zoom state survives while a node is dragged.
+// Link strength and the links kept by the link filters (0.9993/0.9994). Used by the map and the matrix.
+// value: "count" = raw weight, "assoc" = association strength 2m·w/(k_i·k_j), "uniform" = 1.
+function linkStrengthFn(links,value){
+  const tot=new Map();let m2=0;for(const l of links){const w=l.w??1;tot.set(l.source,(tot.get(l.source)||0)+w);tot.set(l.target,(tot.get(l.target)||0)+w);m2+=w;}
+  const lv=l=>value==="count"?(l.w??1):value==="assoc"?2*m2*(l.w??1)/((tot.get(l.source)||1)*(tot.get(l.target)||1)):1;
+  return{lv,tot,m2};
+}
+function filterLinks(links,str,backbone=0,share=1){
+  let cand=links;
+  if(backbone>0){const per=new Map();for(const l of links){for(const e of [l.source,l.target]){if(!per.has(e))per.set(e,[]);per.get(e).push(l);}}
+    const keepB=new Set();for(const arr of per.values()){arr.sort((a,b)=>str(b)-str(a));arr.slice(0,backbone).forEach(l=>keepB.add(l));}
+    cand=links.filter(l=>keepB.has(l));}
+  const nShow=Math.ceil(Math.max(0,Math.min(1,share))*cand.length);
+  return new Set([...cand].sort((a,b)=>str(b)-str(a)).slice(0,nShow));
+}
 function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default",spheres=false,linkStyle="straight",linkWidth="uniform",highlight=null,linkShare=1,backbone=0}){
   const sr=useRef(),linkSel=useRef(),nodeSel=useRef(),posRef=useRef(new Map());
   const moveRef=useRef(onMove),selRef=useRef(onSelect);
@@ -3437,20 +3452,14 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
       .attr("display",d=>(hidden.has(d.id)&&d.id!==selected&&!(nb&&nb.has(d.id)))?"none":null);
     nodeSel.current.attr("opacity",d=>nb&&!nb.has(d.id)?0.12:1);
     // link width (0.9992): uniform, the number of shared items (raw link weight), or association strength (relative to the nodes' total link weights)
-    const tot=new Map();let m2=0;for(const l of network.links){const w=l.w??1;tot.set(l.source,(tot.get(l.source)||0)+w);tot.set(l.target,(tot.get(l.target)||0)+w);m2+=w;}
-    const lv=l=>linkWidth==="count"?(l.w??1):linkWidth==="assoc"?2*m2*(l.w??1)/((tot.get(l.source)||1)*(tot.get(l.target)||1)):1;
+    const{lv}=linkStrengthFn(network.links,linkWidth);
     const lmax=network.links.reduce((a,l)=>Math.max(a,lv(l)),1e-9);
     const wS=d3.scaleSqrt().domain([0,lmax]).range([0.3,5]);
     const lw=l=>linkWidth==="uniform"?0.8:wS(lv(l));
     // which links are drawn (0.9993): optionally only the k strongest per node (backbone), then the strongest share of those.
     // Strength = association strength when the width shows it, otherwise the raw link weight.
     const str=l=>linkWidth==="assoc"?lv(l):(l.w??1);
-    let cand=network.links;
-    if(backbone>0){const per=new Map();for(const l of network.links){for(const e of [l.source,l.target]){if(!per.has(e))per.set(e,[]);per.get(e).push(l);}}
-      const keepB=new Set();for(const arr of per.values()){arr.sort((a,b)=>str(b)-str(a));arr.slice(0,backbone).forEach(l=>keepB.add(l));}
-      cand=network.links.filter(l=>keepB.has(l));}
-    const nShow=Math.ceil(Math.max(0,Math.min(1,linkShare))*cand.length);
-    const vis=new Set([...cand].sort((a,b)=>str(b)-str(a)).slice(0,nShow));
+    const vis=filterLinks(network.links,str,backbone,linkShare);
     const byCluster=!colorOf;
     const inc=d=>!nb||(d.source===highlight||d.target===highlight);
     linkSel.current.attr("stroke",d=>{if(nb&&inc(d))return C.accent;const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?clusterColor(a):C.border;})
@@ -4137,6 +4146,146 @@ function IndicatorsPanel({D}){
 
 /* Pop-up for a clicked node (0.9992): the reference with a DOI link for documents, the records behind other nodes,
    and highlighting of the node's links */
+// Matrix view (0.9994): rows and columns are the nodes (or the clusters), a cell is the link between them.
+// Suited to dense networks, where a map turns into a hairball (cf. Ghoniem, Fekete & Castagliola 2004).
+function matrixOrder(nodes,links,clusters,order,str){
+  const ids=nodes.map(n=>n.id);
+  const deg=new Map(ids.map(id=>[id,0])),adj=new Map(ids.map(id=>[id,new Map()]));
+  for(const l of links){const v=str(l);deg.set(l.source,deg.get(l.source)+v);deg.set(l.target,deg.get(l.target)+v);adj.get(l.source).set(l.target,v);adj.get(l.target).set(l.source,v);}
+  const byDeg=(a,b)=>deg.get(b)-deg.get(a)||String(a).localeCompare(String(b));
+  if(order==="degree")return[...ids].sort(byDeg);
+  if(order==="name")return[...ids].sort((a,b)=>String(a).localeCompare(String(b),undefined,{sensitivity:"base"}));
+  if(order==="year"){const y=new Map(nodes.map(n=>[n.id,n.yMed??Infinity]));return[...ids].sort((a,b)=>y.get(a)-y.get(b)||byDeg(a,b));}
+  // cluster: clusters largest first; inside a cluster a greedy chain that starts at the strongest node and then adds the
+  // unplaced node most strongly linked to the last three placed (weights 1, 1/2, 1/3), so related nodes sit next to each other
+  const groups=new Map();for(const id of ids){const c=clusters.get(id);const k=c==null||c<0?1e9:c;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(id);}
+  const out=[];
+  for(const k of [...groups.keys()].sort((a,b)=>a-b)){
+    const left=new Set(groups.get(k));
+    while(left.size){
+      const start=[...left].sort(byDeg)[0];left.delete(start);out.push(start);const tail=[start];
+      while(left.size){
+        let best=null,bv=0;
+        for(const id of left){let v=0;for(let t=0;t<tail.length;t++){const x=adj.get(tail[tail.length-1-t]).get(id);if(x)v+=x/(t+1);}if(v>bv){bv=v;best=id;}}
+        if(best==null)break;left.delete(best);out.push(best);tail.push(best);if(tail.length>3)tail.shift();
+      }
+    }
+  }
+  return out;
+}
+function buildMatrix(net,clus,{value,order,level,linkShare,backbone}){
+  const idSet=new Set(net.nodes.map(n=>n.id));
+  const links=(net.layoutLinks||net.links).filter(l=>l.source!==l.target&&idSet.has(l.source)&&idSet.has(l.target));
+  const{lv}=linkStrengthFn(links,value);
+  const cnt=l=>l.w??1;const as=linkStrengthFn(links,"assoc").lv;
+  const str=value==="assoc"?lv:cnt;
+  const vis=filterLinks(links,str,backbone,linkShare);
+  const pct=(arr,f)=>{if(!arr.length)return 1;const s=[...arr].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.round(f*(s.length-1)))]||s[s.length-1]||1;};
+  if(level==="clusters"){
+    const cl=clus.clusters.filter(c=>c.size>0);const N=cl.length;const pos=new Map(cl.map((c,i)=>[c.id,i]));
+    const W=Array.from({length:N},()=>new Float64Array(N)),L=Array.from({length:N},()=>new Float64Array(N));const K=new Float64Array(N);let m2=0;
+    for(const l of vis){const a=pos.get(clus.byId.get(l.source)),b=pos.get(clus.byId.get(l.target));if(a==null||b==null)continue;const w=cnt(l);
+      W[a][b]+=w;L[a][b]++;if(a!==b){W[b][a]+=w;L[b][a]++;}K[a]+=w;K[b]+=w;m2+=w;}
+    const val=(a,b)=>value==="count"?W[a][b]:value==="assoc"?(K[a]&&K[b]?2*m2*W[a][b]/(K[a]*K[b]):0):L[a][b];
+    const cells=[];for(let a=0;a<N;a++)for(let b=a;b<N;b++)if(L[a][b])cells.push({i:a,j:b,v:val(a,b),w:W[a][b],n:L[a][b],a:K[a]&&K[b]?2*m2*W[a][b]/(K[a]*K[b]):0});
+    return{level,N,ids:null,clusterIds:cl.map(c=>c.id),labels:cl.map(c=>`C${c.id+1} (${c.size}) ${c.members.slice(0,2).map(m=>m.id).join(" · ")}`),
+      colors:cl.map(c=>clusterColor(c.id)),sizes:cl.map(c=>c.size),cells,vmax:pct(cells.map(c=>c.v),0.95),groups:[],nLinks:links.length,nVis:vis.size};
+  }
+  const rows=matrixOrder(net.nodes,links,clus.byId,order,str);const N=rows.length;const pos=new Map(rows.map((id,i)=>[id,i]));
+  const all=new Map();
+  for(const l of links){let i=pos.get(l.source),j=pos.get(l.target);if(i>j)[i,j]=[j,i];all.set(i*N+j,{i,j,v:lv(l),w:cnt(l),a:as(l),vis:vis.has(l)});}
+  const cells=[...all.values()].filter(c=>c.vis);
+  const groups=[];if(order==="cluster"){let s=0;for(let i=1;i<=N;i++){const c=i<N?clus.byId.get(rows[i]):null;if(i===N||c!==clus.byId.get(rows[s])){groups.push({start:s,end:i,c:clus.byId.get(rows[s])});s=i;}}}
+  const nodeBy=new Map(net.nodes.map(n=>[n.id,n]));
+  return{level,N,ids:rows,labels:rows.map(String),colors:rows.map(id=>clusterColor(clus.byId.get(id))),sizes:rows.map(id=>(nodeBy.get(id)||{}).count||1),
+    cells,all,vmax:pct(cells.map(c=>c.v),0.95),groups,nLinks:links.length,nVis:vis.size};
+}
+function MatrixView({net,clus,w,h,value="count",order="cluster",level="nodes",seqPal="viridis",labelSize=10,selected=null,highlight=null,onSelect,linkShare=1,backbone=0,valueLabel="Link weight",palKey="default",fit=true}){
+  const cv=useRef();const[hov,setHov]=useState(null);
+  const M=useMemo(()=>buildMatrix(net,clus,{value,order,level,linkShare,backbone}),[net,clus,value,order,level,linkShare,backbone,palKey]);
+  const P=(SEQ_PALETTES[seqPal]||SEQ_PALETTES.viridis).f;
+  const col=v=>P(0.08+0.92*Math.sqrt(Math.max(0,Math.min(1,v/(M.vmax||1)))));
+  // geometry: label margin L, cell size s
+  const geo=useMemo(()=>{
+    const c=document.createElement("canvas").getContext("2d");c.font=`${labelSize}px ${mono}`;
+    const avail0=Math.max(120,Math.min(w,h)-12);
+    const maxLab=Math.min(190,Math.max(...M.labels.map(t=>c.measureText(t).width),20)+16);
+    let s=(avail0-maxLab)/Math.max(1,M.N);
+    if(!fit&&M.level==="nodes"&&s<labelSize+2)return{L:maxLab,s:labelSize+2,showLabels:true,size:maxLab+(labelSize+2)*M.N+12,scroll:true};
+    const showLabels=M.level==="clusters"||s>=labelSize*0.85;
+    const L=showLabels?maxLab:(M.groups.length?40:16);s=Math.max(0.5,(avail0-L)/Math.max(1,M.N));
+    return{L,s,showLabels,size:L+s*M.N+12};
+  },[M,w,h,labelSize,fit]);
+  const nb=useMemo(()=>{if(!highlight||M.level!=="nodes")return null;const set=new Set([highlight]);for(const c of M.cells){const a=M.ids[c.i],b=M.ids[c.j];if(a===highlight)set.add(b);if(b===highlight)set.add(a);}return set;},[highlight,M]);
+  useEffect(()=>{
+    const cnv=cv.current;if(!cnv)return;const dpr=geo.size>3000?1:(window.devicePixelRatio||1);const{L,s,showLabels,size}=geo;
+    cnv.width=Math.round(size*dpr);cnv.height=Math.round(size*dpr);cnv.style.width=size+"px";cnv.style.height=size+"px";
+    const g=cnv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,size,size);
+    const N=M.N,X=i=>L+i*s;
+    g.fillStyle=C.card;g.fillRect(L,L,N*s,N*s);
+    // cluster blocks on the diagonal
+    for(const gr of M.groups){if(gr.c==null||gr.c<0)continue;const cc=clusterColor(gr.c);g.globalAlpha=.10;g.fillStyle=cc;g.fillRect(X(gr.start),X(gr.start),(gr.end-gr.start)*s,(gr.end-gr.start)*s);g.globalAlpha=.7;g.strokeStyle=cc;g.lineWidth=1;g.strokeRect(X(gr.start)+.5,X(gr.start)+.5,(gr.end-gr.start)*s-1,(gr.end-gr.start)*s-1);}
+    g.globalAlpha=1;
+    const dimCell=c=>nb&&!(M.ids[c.i]===highlight||M.ids[c.j]===highlight);
+    const gap=s>=4?Math.min(1,s*0.12):0;
+    for(const c of M.cells){g.globalAlpha=dimCell(c)?.18:1;g.fillStyle=col(c.v);g.fillRect(X(c.j)+gap/2,X(c.i)+gap/2,s-gap,s-gap);if(c.i!==c.j)g.fillRect(X(c.i)+gap/2,X(c.j)+gap/2,s-gap,s-gap);}
+    g.globalAlpha=1;
+    // diagonal (nodes): the node's own cluster colour
+    if(M.level==="nodes")for(let i=0;i<N;i++){g.globalAlpha=nb&&!nb.has(M.ids[i])?.15:.55;g.fillStyle=M.colors[i];g.fillRect(X(i)+s*.2,X(i)+s*.2,s*.6,s*.6);}
+    g.globalAlpha=1;
+    // colour strips along the axes
+    for(let i=0;i<N;i++){g.fillStyle=M.colors[i];g.globalAlpha=nb&&!nb.has(M.ids[i])?.3:1;g.fillRect(L-8,X(i),6,Math.max(s,.5));g.fillRect(X(i),L-8,Math.max(s,.5),6);}
+    g.globalAlpha=1;
+    // labels
+    g.font=`${labelSize}px ${mono}`;g.textBaseline="middle";
+    const fit=t=>{const mw=L-14;if(g.measureText(t).width<=mw)return t;let a=0,b=t.length;while(a<b){const m=(a+b+1)>>1;if(g.measureText(t.slice(0,m)+"…").width<=mw)a=m;else b=m-1;}return t.slice(0,a)+"…";};
+    if(showLabels){
+      for(let i=0;i<N;i++){const on=!nb||nb.has(M.ids?M.ids[i]:null);const isSel=M.ids&&M.ids[i]===selected;g.fillStyle=isSel?C.accent:on?C.text:C.textDim;g.globalAlpha=on?1:.45;const t=fit(M.labels[i]);
+        g.textAlign="right";g.fillText(t,L-11,X(i)+s/2);
+        g.save();g.translate(X(i)+s/2,L-11);g.rotate(-Math.PI/2);g.textAlign="left";g.fillText(t,0,0);g.restore();}
+    }else{
+      g.fillStyle=C.textDim;g.textAlign="right";g.font=`${Math.min(11,labelSize)}px ${mono}`;
+      for(const gr of M.groups){if(gr.c==null||gr.c<0||(gr.end-gr.start)*s<11)continue;const ym=X((gr.start+gr.end)/2);g.textAlign="right";g.textBaseline="middle";g.fillText(`C${gr.c+1}`,L-11,ym);if((gr.end-gr.start)*s>=24){g.textAlign="center";g.textBaseline="bottom";g.fillText(`C${gr.c+1}`,ym,L-11);}}
+      g.textBaseline="middle";
+    }
+    g.globalAlpha=1;
+    // selected node: row and column band
+    if(M.ids&&selected!=null){const i=M.ids.indexOf(selected);if(i>=0){g.strokeStyle=C.accent;g.lineWidth=1.2;g.strokeRect(L+.5,X(i)+.5,N*s-1,Math.max(s,1)-1);g.strokeRect(X(i)+.5,L+.5,Math.max(s,1)-1,N*s-1);}}
+    g.strokeStyle=C.border;g.lineWidth=1;g.strokeRect(L+.5,L+.5,N*s-1,N*s-1);
+  },[M,geo,P,selected,nb,highlight,labelSize,palKey]);
+  const at=e=>{const r=cv.current.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;const{L,s}=geo;
+    const i=Math.floor((y-L)/s),j=Math.floor((x-L)/s);const inR=k=>k>=0&&k<M.N;
+    if(inR(i)&&inR(j))return{i,j,x,y};if(inR(i)&&x<L)return{i,j:null,x,y};if(inR(j)&&y<L)return{i:j,j:null,x,y};return null;};
+  const fmtV=v=>v==null?"":Number.isInteger(v)?String(v):v.toFixed(2);
+  const tip=(()=>{if(!hov)return null;const{i,j}=hov;
+    if(M.level==="clusters"){const a=M.labels[i];if(j==null)return a;const b=M.labels[j];const c=M.cells.find(c=>(c.i===Math.min(i,j)&&c.j===Math.max(i,j)));
+      return `${a}\n× ${b}\n`+(c?`${c.n} links · total weight ${fmtV(c.w)} · association strength ${fmtV(c.a)}`:"no links");}
+    const a=M.ids[i];if(j==null||i===j)return `${a}\n${M.sizes[i]} document${M.sizes[i]===1?"":"s"} · cluster ${(clus.byId.get(a)??-1)+1||"–"}`;
+    const b=M.ids[j];const c=M.all.get(Math.min(i,j)*M.N+Math.max(i,j));
+    return `${a}\n× ${b}\n`+(c?`link weight ${fmtV(c.w)} · association strength ${fmtV(c.a)}${c.vis?"":" (hidden by the link filters)"}`:"no link");})();
+  const exportCsv=()=>{const N=M.N;const V=Array.from({length:N},()=>Array(N).fill(""));for(const c of M.cells){V[c.i][c.j]=fmtV(c.v);V[c.j][c.i]=fmtV(c.v);}
+    const q=t=>`"${String(t).replace(/"/g,'""')}"`;const lines=[["",...M.labels].map(q).join(",")];for(let i=0;i<N;i++)lines.push([q(M.labels[i]),...V[i]].join(","));
+    const b=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`biblioscope_matrix_${M.level}_${value}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
+  const exportPng=()=>{const a=document.createElement("a");const src=cv.current;const o=document.createElement("canvas");o.width=src.width;o.height=src.height;const g=o.getContext("2d");g.fillStyle=C.bg;g.fillRect(0,0,o.width,o.height);g.drawImage(src,0,0);a.href=o.toDataURL("image/png");a.download=`biblioscope_matrix_${M.level}.png`;a.click();};
+  const btn={background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 8px",fontSize:11,cursor:"pointer",fontFamily:"inherit"};
+  return(<div>
+    <div style={{position:"relative",maxWidth:"100%",overflow:"auto",maxHeight:geo.scroll?h:undefined,width:geo.scroll?"100%":geo.size}}>
+      <canvas ref={cv} data-matrix={M.level} style={{display:"block",cursor:M.level==="nodes"?"pointer":"default"}}
+        onMouseMove={e=>setHov(at(e))} onMouseLeave={()=>setHov(null)}
+        onClick={e=>{const p=at(e);if(M.level!=="nodes"){return;}if(!p){onSelect&&onSelect(null);return;}onSelect&&onSelect(M.ids[p.i]);}}/>
+      {hov&&hov.j!=null&&<><div style={{position:"absolute",left:geo.L,top:geo.L+hov.i*geo.s,width:M.N*geo.s,height:Math.max(1,geo.s),background:"rgba(255,255,255,.07)",pointerEvents:"none"}}/>
+        <div style={{position:"absolute",top:geo.L,left:geo.L+hov.j*geo.s,height:M.N*geo.s,width:Math.max(1,geo.s),background:"rgba(255,255,255,.07)",pointerEvents:"none"}}/></>}
+      {tip&&<div data-matrix-tip style={{position:"absolute",left:Math.min(hov.x+14,geo.size-260),top:hov.y+14,maxWidth:280,whiteSpace:"pre-line",background:C.bg,border:`1px solid ${C.border}`,borderRadius:6,padding:"6px 8px",fontSize:11,color:C.text,pointerEvents:"none",boxShadow:"0 4px 14px rgba(0,0,0,.4)",zIndex:5}}>{tip}</div>}
+    </div>
+    <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:8,fontSize:10.5,color:C.textDim}}>
+      <span style={{fontFamily:mono}}>0</span>
+      <span style={{flex:"0 0 180px",height:10,borderRadius:3,background:`linear-gradient(to right, ${[0,.25,.5,.75,1].map(t=>P(0.08+0.92*Math.sqrt(t))).join(",")})`}}/>
+      <span style={{fontFamily:mono}}>≥ {fmtV(M.vmax)}</span>
+      <span>{valueLabel}{M.level==="clusters"?" between clusters":""}; square-root scale, top at the 95th percentile of the cells. {M.nVis} of {M.nLinks} links shown{M.level==="nodes"&&!geo.showLabels?" · labels hidden: too many rows for the label size (hover a row, untick Fit to window, or lower Max. nodes)":""}.</span>
+      <button style={btn} onClick={exportPng}>⬇ PNG</button><button style={btn} onClick={exportCsv}>⬇ CSV</button>
+    </div>
+  </div>);
+}
 function NodePopup({node,records,highlighted,onHighlight,onOpen,onClose,unit,nNb,onReport}){
   const info=node.info||{};const r=info.recIdx!=null?records[info.recIdx]:null;
   const doiOf=d=>String(d||"").replace(/^https?:\/\/(dx\.)?doi\.org\//i,"").trim();
@@ -4253,6 +4402,10 @@ function NetworkPanel({records,hc}){
   const[linkShare,setLinkShare]=useTabState("NetworkPanel.linkShare",1);  // share of the links drawn (strongest first)
   const[backbone,setBackbone]=useTabState("NetworkPanel.backbone",0);     // 0 = off, k = the k strongest links per node
   const[hl,setHl]=useState(null);           // node whose neighbours are highlighted
+  const[view,setView]=useTabState("NetworkPanel.view","map");          // map | matrix
+  const[mOrder,setMOrder]=useTabState("NetworkPanel.mOrder","cluster"); // matrix order: cluster | degree | name | year
+  const[mLevel,setMLevel]=useTabState("NetworkPanel.mLevel","nodes");   // matrix rows: nodes | clusters
+  const[mFit,setMFit]=useTabState("NetworkPanel.mFit",true);            // matrix: shrink to the window (false: readable rows, scroll)
   const[nodeRecView,setNodeRecView]=useState(null); // cluster | yMed | yMean | yOwn | metric:<k>
   const[catPal,setCatPal]=useTabState("global.catPal","default");
   const[seqPal,setSeqPal]=useTabState("NetworkPanel.seqPal","viridis");
@@ -4360,6 +4513,7 @@ function NetworkPanel({records,hc}){
         {field("Min. documents",<input type="number" min={1} value={minDocs} onChange={e=>setMinDocs(Math.max(1,+e.target.value||1))} style={numStyle}/>)}
         {field("Min. citations",<input type="number" min={0} value={minCites} onChange={e=>setMinCites(Math.max(0,+e.target.value||0))} style={numStyle}/>)}
         {field("Max. nodes",<input type="number" min={10} max={500} value={maxNodes} onChange={e=>setMaxNodes(Math.min(500,Math.max(10,+e.target.value||150)))} style={numStyle}/>)}
+        <div role="group" aria-label="View" style={{display:"flex",flexDirection:"column",gap:4,fontSize:10,color:C.textDim,letterSpacing:1,textTransform:"uppercase"}}>View<div style={{display:"flex",gap:6}}>{[["map","Map"],["matrix","Matrix"]].map(([k,l])=><PillBtn key={k} active={view===k} onClick={()=>setView(k)}>{l}</PillBtn>)}</div></div>
       </div>
       <div style={{fontSize:11,color:C.textDim,marginBottom:6}}>
         {result.total} of {result.candidates} nodes meet the thresholds · {result.shown} selected ({filt.info.components} connected component{filt.info.components===1?"":"s"}, largest {filt.info.main} nodes; {filt.info.isolates} without links) · showing {net.nodes.length} nodes and {net.links.length} links{(net.layoutLinks||[]).length>net.links.length?` (the layout uses all ${(net.layoutLinks||[]).length})`:""}
@@ -4368,26 +4522,36 @@ function NetworkPanel({records,hc}){
       <div>
       <div ref={wr} style={{width:"100%",position:"relative"}}>
         {nodeRecView&&<RecordOverlay view={nodeRecView} setView={setNodeRecView} records={records} hc={hc}/>}
-        {sel&&layout!=="d3"&&(()=>{const n=net.nodes.find(x=>x.id===sel);return n?<NodePopup node={n} records={records} highlighted={hl===sel} onHighlight={()=>setHl(h=>h===sel?null:sel)}
+        {sel&&(view==="matrix"||layout!=="d3")&&(()=>{const n=net.nodes.find(x=>x.id===sel);return n?<NodePopup node={n} records={records} highlighted={hl===sel} onHighlight={()=>setHl(h=>h===sel?null:sel)}
           onOpen={v=>setNodeRecView(v)} onClose={()=>{setSel(null);setHl(null);}} unit={effUnit} nNb={net.links.filter(l=>l.source===sel||l.target===sel).length}
-          onReport={()=>downloadNodeReport({node:n,net,records,hc,svg:wr.current&&wr.current.querySelector("svg"),analysis,unit:effUnit,minDocs,minCites,maxNodes,layout,clusters:clus,linkWidth})}/>:null;})()}
-        {net.nodes.length
+          onReport={view==="matrix"?null:()=>downloadNodeReport({node:n,net,records,hc,svg:wr.current&&wr.current.querySelector("svg"),analysis,unit:effUnit,minDocs,minCites,maxNodes,layout,clusters:clus,linkWidth})}/>:null;})()}
+        {net.nodes.length&&view==="matrix"
+          ?<MatrixView net={net} clus={clus} w={w} h={graphH} value={linkWidth} order={mOrder} level={mLevel} seqPal={seqPal} palKey={catPal} labelSize={labelSize} selected={sel} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}
+              onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} linkShare={linkShare} backbone={backbone} fit={mFit}
+              valueLabel={linkWidth==="assoc"?"Association strength":linkWidth==="uniform"?(mLevel==="clusters"?"Number of links":"Link (present)"):analysis==="coupling"?"Shared references":analysis==="cocitation"?"Co-citations":analysis==="keywords"?"Co-occurrences":"Shared records"}/>
+          :net.nodes.length
           ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal} colorOf={colorScale?colorScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres} linkStyle={linkStyle} linkWidth={linkWidth} linkShare={linkShare} backbone={backbone} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}/>)
           :<div style={{color:C.textDim,padding:20}}>No nodes meet the thresholds.</div>}
       </div>
-      {colorScale&&<div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:10.5,color:C.textDim}}>
+      {colorScale&&view==="map"&&<div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:10.5,color:C.textDim}}>
         <span style={{fontFamily:mono}}>{colorScale.isYear?Math.round(colorScale.lo):fmtNum(colorScale.lo,3)}</span>
         <span style={{flex:"0 0 220px",height:10,borderRadius:3,background:`linear-gradient(to right, ${[0,.25,.5,.75,1].map(t=>colorScale.P(t)).join(",")})`}}/>
         <span style={{fontFamily:mono}}>{colorScale.isYear?Math.round(colorScale.hi):fmtNum(colorScale.hi,3)}</span>
         <span>{COLOR_BY_HELP(effColor,analysis,effUnit)} Range: 5th–95th percentile of the nodes; values outside get the end colours. Grey: no value.</span></div>}
       <div style={{fontSize:10,color:C.textDim,opacity:.8,margin:"10px 0 4px"}}>{help}</div>
-      <div style={{fontSize:10,color:C.textDim,opacity:.8}}>{effColor==="cluster"?"Colors show clusters (VOSviewer's clustering principle; a higher resolution gives more and smaller clusters).":""} Manual positions are reset when the analysis, thresholds, layout or layout settings change.</div>
+      {view==="matrix"&&<div style={{fontSize:10,color:C.textDim,opacity:.8,lineHeight:1.5}}>Matrix: each row and column is a node (or a cluster), and a cell is coloured by the link between the two. Blocks along the diagonal are clusters. Unlike the map, the matrix draws every link without overlap, so it stays readable for dense networks. Click a row or cell to open the node; hover for values.</div>}
+      {view==="map"&&<div style={{fontSize:10,color:C.textDim,opacity:.8}}>{effColor==="cluster"?"Colors show clusters (VOSviewer's clustering principle; a higher resolution gives more and smaller clusters).":""} Manual positions are reset when the analysis, thresholds, layout or layout settings change.</div>}
       </div>
       <div style={{display:"flex",flexDirection:"column",gap:14,borderLeft:`1px solid ${C.border}`,paddingLeft:16,paddingRight:4,maxHeight:graphH+40,overflowY:"auto"}}>
         <div style={grpT}>Display</div>
         {field("Show",<select value={comp} onChange={e=>setComp(e.target.value)} style={selStyle} title="Nodes without links are placed on a ring around the network when all nodes are shown">
           <option value="main">Main component</option><option value="all">All components</option><option value="full">All nodes (incl. unlinked)</option></select>)}
-        <div style={grpT}>Layout</div>
+        {view==="matrix"&&<><div style={grpT}>Matrix</div>
+        {field("Rows and columns",<select value={mLevel} onChange={e=>setMLevel(e.target.value)} style={selStyle}><option value="nodes">Nodes</option><option value="clusters">Clusters (aggregated)</option></select>)}
+        {mLevel==="nodes"&&field("Order",<select value={mOrder} onChange={e=>setMOrder(e.target.value)} style={selStyle}><option value="cluster">Cluster, related nodes together</option><option value="degree">Total link strength</option><option value="name">Name (A–Z)</option><option value="year">Median year</option></select>)}
+        {mLevel==="nodes"&&<label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}} title="Untick to give every row room for its label; the matrix then scrolls"><input type="checkbox" checked={mFit} onChange={e=>setMFit(e.target.checked)} style={{accentColor:C.accent}}/>Fit to window</label>}
+        <div style={{fontSize:10,color:C.textDim,lineHeight:1.5,marginTop:-6}}>{mLevel==="clusters"?"One row per cluster. A cell sums the links between two clusters; the diagonal holds the links inside a cluster. With association strength, values above 1 mean more links than expected from the clusters' total link strength.":mOrder==="cluster"?"Clusters largest first. Inside a cluster, each next row is the node most strongly linked to the previous rows, so strong links gather near the diagonal.":mOrder==="degree"?"Nodes with the largest total link strength first.":mOrder==="year"?"Earliest median year first; shows whether older and newer nodes link to each other.":"Alphabetical."}</div></>}
+        {view==="map"&&<><div style={grpT}>Layout</div>
         {field("Layout",<select value={layout} onChange={e=>setLayout(e.target.value)} style={selStyle}><option value="fa2">ForceAtlas2</option><option value="vos">VOS-inspired</option><option value="stress">Stress majorization</option><option value="d3">Force (classic)</option></select>)}
         <div style={{fontSize:10,color:C.textDim,lineHeight:1.5,marginTop:-6}}>{layoutHelp}</div>
         {layout==="stress"&&<>
@@ -4401,12 +4565,15 @@ function NetworkPanel({records,hc}){
         {layout==="vos"&&field("Normalization",<select value={norm} onChange={e=>setNorm(e.target.value)} style={selStyle}><option value="assoc">Association strength</option><option value="none">None</option></select>)}
         {layout==="vos"&&field("Attraction",<select value={vosA} onChange={e=>{const v=+e.target.value;setVosA(v);if(vosR>=v)setVosR(v-1);}} style={selStyle}>{[-1,0,1,2].map(v=><option key={v} value={v}>{v}</option>)}</select>)}
         {layout==="vos"&&field("Repulsion",<select value={vosR} onChange={e=>setVosR(+e.target.value)} style={selStyle}>{[-2,-1,0,1].filter(v=>v<vosA).map(v=><option key={v} value={v}>{v}</option>)}</select>)}
+        </>}
         <div style={grpT}>Clusters</div>
         <div style={{display:"flex",gap:10}}>
         {field("Resolution",<input type="number" min={0.05} max={10} step={0.1} value={res} onChange={e=>setRes(Math.min(10,Math.max(0.05,+e.target.value||1)))} style={numStyle}/>)}
         {field("Min. size",<input type="number" min={1} max={100} value={minCl} onChange={e=>setMinCl(Math.min(100,Math.max(1,Math.round(+e.target.value||1))))} style={numStyle}/>)}</div>
         <div style={grpT}>Colours</div>
-        {field("Color by",<select value={effColor} onChange={e=>setColorBy(e.target.value)} style={selStyle}>
+        {view==="matrix"&&<>{field("Cell colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}
+          {field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle}>{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}</>}
+        {view==="map"&&<>{field("Color by",<select value={effColor} onChange={e=>setColorBy(e.target.value)} style={selStyle}>
           <option value="cluster">Cluster</option>
           <option value="yMed">{analysis==="cocitation"?"Median year of citing records":"Median publication year"}</option>
           <option value="yMean">{analysis==="cocitation"?"Mean year of citing records (VOSviewer)":"Mean publication year (VOSviewer)"}</option>
@@ -4414,24 +4581,24 @@ function NetworkPanel({records,hc}){
           {SNA_SIZE_OPTS.filter(([k])=>k!=="docs").map(([k,l])=><option key={k} value={"metric:"+k}>{l}</option>)}</select>)}
         {effColor==="cluster"
           ?field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle} title="Also used in the Historiograph">{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)
-          :field("Colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}
+          :field("Colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}</>}
         {effColor==="cluster"&&!(CAT_PALETTES[catPal]||{}).cycle&&clus.clusters.length>(CAT_PALETTES[catPal]||{c:[]}).c.length&&<div style={{fontSize:10,color:C.textDim}}>{clus.clusters.length} clusters, {(CAT_PALETTES[catPal]).c.length} colours: the smallest clusters are grey. Raise <i>Min. size</i> or lower the resolution.</div>}
         <div style={grpT}>Links</div>
-        {field("Link shape",<select value={linkStyle} onChange={e=>setLinkStyle(e.target.value)} style={selStyle}><option value="straight">Straight</option><option value="curved">Curved (arcs)</option><option value="bundled">Bundled by cluster</option></select>)}
-        {linkStyle==="bundled"&&<div style={{fontSize:10,color:C.textDim,marginTop:-6}}>Each link is drawn through the centres of its nodes' clusters, so links between the same clusters run together (hierarchical edge bundling, Holten 2006).</div>}
+        {view==="map"&&field("Link shape",<select value={linkStyle} onChange={e=>setLinkStyle(e.target.value)} style={selStyle}><option value="straight">Straight</option><option value="curved">Curved (arcs)</option><option value="bundled">Bundled by cluster</option></select>)}
+        {view==="map"&&linkStyle==="bundled"&&<div style={{fontSize:10,color:C.textDim,marginTop:-6}}>Each link is drawn through the centres of its nodes' clusters, so links between the same clusters run together (hierarchical edge bundling, Holten 2006).</div>}
         {field("Strongest links per node",<select value={backbone} onChange={e=>setBackbone(+e.target.value)} style={selStyle} title="Keep a link only if it is among the k strongest links of at least one of its nodes"><option value={0}>All</option>{[1,2,3,5,10].map(k=><option key={k} value={k}>{k}</option>)}</select>)}
         {field(`Links shown ${Math.round(linkShare*100)} % (strongest first)`,<input type="range" min={0} max={1} step={0.01} value={linkShare} onChange={e=>setLinkShare(+e.target.value)} style={{width:"100%",accentColor:C.accent}}/>)}
-        {field("Link width by",<select value={linkWidth} onChange={e=>setLinkWidth(e.target.value)} style={selStyle} title="Width on a square-root scale from the thinnest to the strongest link shown">
+        {field(view==="matrix"?"Cell value":"Link width by",<select value={linkWidth} onChange={e=>setLinkWidth(e.target.value)} style={selStyle} title="Width on a square-root scale from the thinnest to the strongest link shown">
           <option value="count">{analysis==="coupling"?"Shared references (link count)":analysis==="cocitation"?"Co-citations (link count)":analysis==="keywords"?"Co-occurrences (link count)":"Shared records (link count)"}</option>
           <option value="assoc">Association strength (relative)</option><option value="uniform">Uniform</option></select>)}
-        <div style={grpT}>Nodes and labels</div>
-        {field("Node size by",<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={selStyle} title="Documents/occurrences as before, or one of the metrics under Network statistics">{SNA_SIZE_OPTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>)}
+        <div style={grpT}>{view==="matrix"?"Labels":"Nodes and labels"}</div>
+        {view==="map"&&<>{field("Node size by",<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={selStyle} title="Documents/occurrences as before, or one of the metrics under Network statistics">{SNA_SIZE_OPTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>)}
         {slider("Node size",scale,setScale,0.3,4,0.1)}
-        <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={spheres} onChange={e=>setSpheres(e.target.checked)} style={{accentColor:C.accent}}/>Nodes as spheres</label>
+        <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={spheres} onChange={e=>setSpheres(e.target.checked)} style={{accentColor:C.accent}}/>Nodes as spheres</label></>}
         {field(`Label size ${labelSize} px`,<input type="range" min={6} max={24} step={1} value={labelSize} onChange={e=>setLabelSize(+e.target.value)} style={{width:"100%",accentColor:C.accent}}/>)}
-        <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={labelScale} onChange={e=>setLabelScale(e.target.checked)} style={{accentColor:C.accent}}/>Scale labels with node size</label>
-        {field(`Hide labels of smallest ${Math.round(labelHide*100)} %`,<input type="range" min={0} max={0.9} step={0.05} value={labelHide} onChange={e=>setLabelHide(+e.target.value)} style={{width:"100%",accentColor:C.accent}} title="Labels of the smallest nodes are hidden (the selected node keeps its label)"/>)}
-        {manual&&<><div style={grpT}>Positions</div>
+        {view==="map"&&<><label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={labelScale} onChange={e=>setLabelScale(e.target.checked)} style={{accentColor:C.accent}}/>Scale labels with node size</label>
+        {field(`Hide labels of smallest ${Math.round(labelHide*100)} %`,<input type="range" min={0} max={0.9} step={0.05} value={labelHide} onChange={e=>setLabelHide(+e.target.value)} style={{width:"100%",accentColor:C.accent}} title="Labels of the smallest nodes are hidden (the selected node keeps its label)"/>)}</>}
+        {manual&&view==="map"&&<><div style={grpT}>Positions</div>
         {field(`Remove overlap ${Math.round(ovK*100)} %`,<input type="range" min={0} max={1} step={0.05} value={ovK} onChange={e=>setOvK(+e.target.value)} title="0 % = layout as computed; 100 % = no circles overlap" style={{width:"100%",accentColor:C.accent}}/>)}
         <button onClick={()=>{setOver({});setOvK(0);}} disabled={!Object.keys(over).length&&!ovK} style={btnStyle}>Reset positions</button>
         <span style={{fontSize:10,color:C.textDim}}>{sel?`Selected: ${sel} · arrow keys move it 2 px (Shift: 10 px)`:"Drag a node to move it. Click a node to select it, then use the arrow keys."}</span></>}

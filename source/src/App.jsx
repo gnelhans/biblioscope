@@ -2894,7 +2894,7 @@ function UploadScreen({onData,saved,onResume,onDiscard}){
   const handleDrop=useCallback(e=>{e.preventDefault();setDragging(false);if(e.dataTransfer.files.length)processFiles(e.dataTransfer.files);},[processFiles]);
   return(
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:40}}>
-      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.999</span></h1>
+      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9991</span></h1>
       <p style={{color:C.textDim,fontSize:14,marginTop:12,marginBottom:40,textAlign:"center",maxWidth:520,lineHeight:1.6}}>Bibliometric dashboard with local citation analysis and historiographs.<br/>Import from <span style={{color:SRC_COLORS.wos}}>Web of Science</span>, <span style={{color:SRC_COLORS.scopus}}>Scopus</span>, and <span style={{color:SRC_COLORS.openalex}}>OpenAlex</span> — or mix them.</p>
       {saved&&<div style={{width:"100%",maxWidth:560,marginBottom:20,background:C.card,border:`1px solid ${C.teal}55`,borderRadius:12,padding:"16px 20px",display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
         <div style={{flex:1,minWidth:220}}>
@@ -3201,31 +3201,45 @@ function layoutVOS(N,E,opt){
   return P;
 }
 
-function layoutStress(N,E){
+function layoutStress(N,E,opt={}){
   // Stress majorisation (SMACOF): positions minimise Σ w_ij (|x_i−x_j| − d_ij)² with d_ij the
-  // shortest-path distance in the network and w_ij = 1/d_ij². Disconnected pairs get maxD+1.
+  // shortest-path distance in the network and w_ij = d_ij^−α (α = 2 by default). Disconnected pairs get maxD+1.
+  // With link strength (0.9991): a link's length is mean strength / its strength, so strong links are short.
+  const alpha=opt.stressAlpha??2,iters=opt.stressIters??300,useW=!!opt.stressWeighted;
   const adj=Array.from({length:N},()=>[]);
-  for(const e of E){adj[e.s].push(e.t);adj[e.t].push(e.s);}
+  const meanW=E.length?E.reduce((a,e)=>a+e.w,0)/E.length:1;
+  for(const e of E){const len=useW?Math.max(0.05,meanW/Math.max(1e-9,e.w)):1;adj[e.s].push([e.t,len]);adj[e.t].push([e.s,len]);}
   const D=new Float64Array(N*N).fill(-1);
   let maxD=0;
-  const hop=new Int32Array(N),queue=new Int32Array(N);
-  for(let s=0;s<N;s++){
-    hop.fill(-1);hop[s]=0;let qh=0,qt=0;queue[qt++]=s;
-    while(qh<qt){const u=queue[qh++];for(const v of adj[u])if(hop[v]<0){hop[v]=hop[u]+1;queue[qt++]=v;}}
-    for(let v=0;v<N;v++)if(hop[v]>=0){D[s*N+v]=hop[v];if(hop[v]>maxD)maxD=hop[v];}
+  if(!useW){
+    const hop=new Int32Array(N),queue=new Int32Array(N);
+    for(let s=0;s<N;s++){
+      hop.fill(-1);hop[s]=0;let qh=0,qt=0;queue[qt++]=s;
+      while(qh<qt){const u=queue[qh++];for(const [v] of adj[u])if(hop[v]<0){hop[v]=hop[u]+1;queue[qt++]=v;}}
+      for(let v=0;v<N;v++)if(hop[v]>=0){D[s*N+v]=hop[v];if(hop[v]>maxD)maxD=hop[v];}
+    }
+  }else{
+    // Dijkstra from every node (simple O(N²) per source; networks here are at most a few hundred nodes)
+    const dist=new Float64Array(N),done=new Uint8Array(N);
+    for(let s=0;s<N;s++){
+      dist.fill(Infinity);done.fill(0);dist[s]=0;
+      for(let k=0;k<N;k++){let u=-1,best=Infinity;for(let i=0;i<N;i++)if(!done[i]&&dist[i]<best){best=dist[i];u=i;}
+        if(u<0)break;done[u]=1;for(const [v,l] of adj[u])if(dist[u]+l<dist[v])dist[v]=dist[u]+l;}
+      for(let v=0;v<N;v++)if(dist[v]<Infinity){D[s*N+v]=dist[v];if(dist[v]>maxD)maxD=dist[v];}
+    }
   }
   const far=maxD+1;
   const rnd=layoutRng(4242+N);
   const X=new Float64Array(N),Y=new Float64Array(N);
   for(let i=0;i<N;i++){const a=2*Math.PI*i/Math.max(1,N)+rnd()*0.01;X[i]=Math.cos(a);Y[i]=Math.sin(a);}
   const NX=new Float64Array(N),NY=new Float64Array(N);
-  for(let it=0;it<300;it++){
+  for(let it=0;it<iters;it++){
     for(let i=0;i<N;i++){
       let sx=0,sy=0,sw=0;
       for(let j=0;j<N;j++){
         if(j===i)continue;
-        let d=D[i*N+j];if(d<0)d=far;
-        const w=1/(d*d);
+        let d=D[i*N+j];if(d<0)d=far;if(d<=0)d=1e-3;
+        const w=alpha===2?1/(d*d):Math.pow(d,-alpha);
         const dx=X[i]-X[j],dy=Y[i]-Y[j];const len=Math.sqrt(dx*dx+dy*dy)||1e-6;
         sx+=w*(X[j]+d*dx/len);sy+=w*(Y[j]+d*dy/len);sw+=w;
       }
@@ -3338,14 +3352,14 @@ function layoutNetwork(network,method,opt){
   const L=network.layoutLinks||network.links;
   const E=L.map(l=>({s:idx.get(l.source),t:idx.get(l.target),w:l.w??l.value??1})).filter(e=>e.s!=null&&e.t!=null&&e.s!==e.t);
   const maxW=E.reduce((m,e)=>Math.max(m,e.w),1);
-  const P=method==="stress"?layoutStress(N,E):method==="vos"?layoutVOS(N,E,opt):layoutForceAtlas2(N,E.map(e=>({...e,w:1+5*e.w/maxW})),opt);
+  const P=method==="stress"?layoutStress(N,E,opt):method==="vos"?layoutVOS(N,E,opt):layoutForceAtlas2(N,E.map(e=>({...e,w:1+5*e.w/maxW})),opt);
   let m=1e-9;for(const [x,y] of P)m=Math.max(m,Math.abs(x),Math.abs(y));
   return{nodes:network.nodes.map((n,i)=>({...n,x:P[i][0]/m,y:P[i][1]/m})),links:network.links};
 }
 
 // Renders network positions (x, y in [-1, 1]) with zoom and pan. Nodes can be dragged, selected and nudged.
 // Positions are drawn in a separate effect so the zoom state survives while a node is dragged.
-function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default"}){
+function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default",spheres=false}){
   const sr=useRef(),linkSel=useRef(),nodeSel=useRef(),posRef=useRef(new Map());
   const moveRef=useRef(onMove),selRef=useRef(onSelect);
   moveRef.current=onMove;selRef.current=onSelect;
@@ -3371,7 +3385,15 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
         .on("start",(e,d)=>{d.__sx=e.x;d.__sy=e.y;const p=posRef.current.get(d.id)||d;d.__bx=p.x;d.__by=p.y;selRef.current(d.id);})
         .on("drag",(e,d)=>{moveRef.current(d.id,d.__bx+(e.x-d.__sx)/sc,d.__by+(e.y-d.__sy)/sc);}))
       .on("click",(e,d)=>{e.stopPropagation();selRef.current(d.id);});
-    nodeG.append("circle").attr("opacity",.85).attr("stroke",C.bg).attr("stroke-width",1.5);
+    nodeG.append("circle").attr("class","nd").attr("opacity",.85).attr("stroke",C.bg).attr("stroke-width",1.5);
+    // sphere shading (0.9991): one shared radial gradient laid over the coloured circle — highlight upper left, darker rim
+    const gid="sph"+Math.random().toString(36).slice(2,8);
+    const grad=svg0.append("defs").append("radialGradient").attr("id",gid).attr("cx","35%").attr("cy","32%").attr("r","70%");
+    grad.append("stop").attr("offset","0%").attr("stop-color","#fff").attr("stop-opacity",.75);
+    grad.append("stop").attr("offset","35%").attr("stop-color","#fff").attr("stop-opacity",.12);
+    grad.append("stop").attr("offset","75%").attr("stop-color","#000").attr("stop-opacity",.05);
+    grad.append("stop").attr("offset","100%").attr("stop-color","#000").attr("stop-opacity",.45);
+    nodeG.append("circle").attr("class","sh").attr("fill",`url(#${gid})`).attr("pointer-events","none").attr("display","none");
     nodeG.append("title").text(d=>`${d.id} (${d.freq||d.count||1})`);
     nodeG.append("text").text(d=>d.id.length>22?d.id.slice(0,20)+"…":d.id).attr("text-anchor","middle").attr("fill",C.text).attr("pointer-events","none");
     nodeSel.current=nodeG;
@@ -3382,7 +3404,9 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
     if(!nodeSel.current||!linkSel.current)return;
     const rF=nodeRadiusFn(network.nodes,sizeVal);
     const cl=id=>clusters?clusters.get(id):undefined;
-    nodeSel.current.select("circle").attr("r",d=>rF(d)*scale).attr("fill",d=>{if(colorOf)return colorOf(d.id);const c=cl(d.id);return c==null?C.textDim:clusterColor(c);});
+    nodeSel.current.select("circle.nd").attr("r",d=>rF(d)*scale).attr("fill",d=>{if(colorOf)return colorOf(d.id);const c=cl(d.id);return c==null?C.textDim:clusterColor(c);})
+      .attr("opacity",spheres?1:.85).attr("stroke",d=>d.id===selected?C.accent:(spheres?"none":C.bg));
+    nodeSel.current.select("circle.sh").attr("r",d=>rF(d)*scale).attr("display",spheres?null:"none");
     // label size: fixed, or scaled with the node (square root of the radius ratio to the median node, 0.7–2.2 ×)
     const radii=network.nodes.map(d=>rF(d)).sort((a,b)=>a-b),rMed=radii[radii.length>>1]||1;
     const cut=labelHide>0?radii[Math.min(radii.length-1,Math.floor(labelHide*radii.length))]:-1;
@@ -3392,7 +3416,7 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
     const byCluster=!colorOf;
     linkSel.current.attr("stroke",d=>{const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?clusterColor(a):C.border;})
       .attr("stroke-opacity",d=>{const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?.4:.3;});
-  },[network,w,h,clusters,scale,labelSize,sizeVal,colorOf,labelScale,labelHide,palKey,selected]);
+  },[network,w,h,clusters,scale,labelSize,sizeVal,colorOf,labelScale,labelHide,palKey,selected,spheres]);
 
   useEffect(()=>{
     if(!sr.current||!nodeSel.current||!linkSel.current)return;
@@ -3403,8 +3427,8 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
       .attr("x1",d=>X(P.get(d.source).x)).attr("y1",d=>Y(P.get(d.source).y))
       .attr("x2",d=>X(P.get(d.target).x)).attr("y2",d=>Y(P.get(d.target).y));
     nodeSel.current.attr("transform",d=>{const p=P.get(d.id);return `translate(${X(p.x)},${Y(p.y)})`;})
-      .select("circle").attr("stroke",d=>d.id===selected?C.accent:C.bg).attr("stroke-width",d=>d.id===selected?3:1.5);
-  },[pos,selected,w,h,sc]);
+      .select("circle.nd").attr("stroke",d=>d.id===selected?C.accent:(spheres?"none":C.bg)).attr("stroke-width",d=>d.id===selected?3:1.5);
+  },[pos,selected,w,h,sc,spheres]);
 
   return <svg ref={sr} width={w} height={h} style={{display:"block",maxWidth:"100%"}}/>;
 }
@@ -4089,7 +4113,11 @@ function NetworkPanel({records}){
   const[sel,setSel]=useState(null);     // selected node id
   const[pathW,setPathW]=useTabState("NetworkPanel.pathW","unweighted");  // SNA: use link strength in path metrics
   const[sizeBy,setSizeBy]=useTabState("NetworkPanel.sizeBy","docs");      // node size: documents or a metric
-  const[colorBy,setColorBy]=useTabState("NetworkPanel.colorBy","cluster"); // cluster | yMed | yMean | yOwn | metric:<k>
+  const[colorBy,setColorBy]=useTabState("NetworkPanel.colorBy","cluster");
+  const[stressW,setStressW]=useTabState("NetworkPanel.stressW",false);   // stress: use link strength
+  const[stressA,setStressA]=useTabState("NetworkPanel.stressA",2);       // stress: weight exponent α
+  const[stressI,setStressI]=useTabState("NetworkPanel.stressI",300);     // stress: iterations
+  const[spheres,setSpheres]=useTabState("NetworkPanel.spheres",false);   // draw nodes as shaded spheres // cluster | yMed | yMean | yOwn | metric:<k>
   const[catPal,setCatPal]=useTabState("global.catPal","default");
   const[seqPal,setSeqPal]=useTabState("NetworkPanel.seqPal","viridis");
   const[labelScale,setLabelScale]=useTabState("NetworkPanel.labelScale",true);
@@ -4115,7 +4143,7 @@ function NetworkPanel({records}){
   const result=useMemo(()=>buildAnalysisNetwork({...prepared,analysis,unit:effUnit,minDocs,minCites,maxNodes}),[prepared,analysis,effUnit,minDocs,minCites,maxNodes]);
   const filt=useMemo(()=>filterComponents(result.network,comp),[result,comp]);
   const net=filt.network;
-  const laid=useMemo(()=>layout==="d3"?null:layoutNetwork(net,layout,{attr,rep,grav,vosA,vosR,norm}),[net,layout,attr,rep,grav,vosA,vosR,norm]);
+  const laid=useMemo(()=>layout==="d3"?null:layoutNetwork(net,layout,{attr,rep,grav,vosA,vosR,norm,stressWeighted:stressW,stressAlpha:stressA,stressIters:stressI}),[net,layout,attr,rep,grav,vosA,vosR,norm,stressW,stressA,stressI]);
   const clus=useMemo(()=>clusterNetwork(net,{resolution:res,minSize:minCl}),[net,res,minCl]);
   const netC=useMemo(()=>({...net,nodes:net.nodes.map(n=>({...n,cluster:clus.byId.get(n.id)}))}),[net,clus]);
   const sna=useMemo(()=>computeNetworkMetrics(net.nodes.map(n=>n.id),net.layoutLinks||net.links,{weighted:pathW==="weighted",clusters:clus.byId}),[net,pathW,clus]);
@@ -4178,12 +4206,12 @@ function NetworkPanel({records}){
     ? "Min. documents = number of records behind the node. Min. citations = sum of the records' citations. Link strength = number of shared references."
     : "Min. documents = number of records behind the node. Min. citations = sum of the records' citations. Link strength = number of shared records.";
   const layoutHelp=layout==="fa2"
-    ? "Attraction pulls linked nodes together. Repulsion pushes all nodes apart. Gravity pulls towards the center."
+    ? "ForceAtlas2 (Jacomy et al. 2014, as in Gephi): linked nodes attract, all nodes repel, gravity holds the map together. Good general choice; groups become visible as dense regions. Attraction pulls linked nodes together, Repulsion pushes all nodes apart, Gravity pulls towards the center."
     : layout==="vos"
-    ? "VOS-inspired layout: the same quality function as VOSviewer, independent implementation. Attraction must be greater than repulsion; VOSviewer recommends 2 and 1 (alternatives: 2 and 0, 1 and 0). Association strength is VOSviewer's default normalization."
+    ? "VOS-inspired (Van Eck & Waltman's VOS mapping, independent implementation): distances reflect the association strength between nodes, as in VOSviewer. Attraction and Repulsion are exponents of the distance in VOS's quality function, not strengths, so they are whole numbers and Attraction must be greater than Repulsion. VOSviewer uses 2 and 1 by default and gives values between −2 and 2 as typical (alternatives: 2 and 0, 1 and 0, 1 and −1). Lower values spread the map more evenly; higher values give tighter groups."
     : layout==="stress"
-    ? "Stress majorization: distances on screen follow the shortest paths in the network. No settings."
-    : "The default layout of versions 0.4 and 0.5 (d3-force). Layout settings, node and label size and manual moves do not apply here.";
+    ? "Stress majorization (SMACOF): distances on screen follow the shortest paths in the network, so the map keeps the overall structure (what is far from what). Weight exponent: 2 (default) favours local accuracy, lower values the global shape. With link strength, strong links count as short paths."
+    : "Force (classic): the d3-force layout of versions 0.4 and 0.5, which moves while you look. Layout settings, node and label size and manual moves do not apply here.";
   return(<div ref={cardRef} style={full?{position:"fixed",inset:0,zIndex:1000,background:C.bg,overflow:"auto",padding:16,boxSizing:"border-box"}:undefined}>
     <Card style={full?{minHeight:"100%",boxSizing:"border-box"}:undefined}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
@@ -4204,7 +4232,7 @@ function NetworkPanel({records}){
       <div>
       <div ref={wr} style={{width:"100%"}}>
         {net.nodes.length
-          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={setSel} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal} colorOf={colorScale?colorScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal}/>)
+          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={setSel} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal} colorOf={colorScale?colorScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres}/>)
           :<div style={{color:C.textDim,padding:20}}>No nodes meet the thresholds.</div>}
       </div>
       {colorScale&&<div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:10.5,color:C.textDim}}>
@@ -4213,7 +4241,7 @@ function NetworkPanel({records}){
         <span style={{fontFamily:mono}}>{colorScale.isYear?Math.round(colorScale.hi):fmtNum(colorScale.hi,3)}</span>
         <span>{COLOR_BY_HELP(effColor,analysis,effUnit)} Range: 5th–95th percentile of the nodes; values outside get the end colours. Grey: no value.</span></div>}
       <div style={{fontSize:10,color:C.textDim,opacity:.8,margin:"10px 0 4px"}}>{help}</div>
-      <div style={{fontSize:10,color:C.textDim,opacity:.8}}>{layoutHelp} {effColor==="cluster"?"Colors show clusters (VOSviewer's clustering principle; a higher resolution gives more and smaller clusters).":""} Manual positions are reset when the analysis, thresholds, layout or layout settings change.</div>
+      <div style={{fontSize:10,color:C.textDim,opacity:.8}}>{effColor==="cluster"?"Colors show clusters (VOSviewer's clustering principle; a higher resolution gives more and smaller clusters).":""} Manual positions are reset when the analysis, thresholds, layout or layout settings change.</div>
       </div>
       <div style={{display:"flex",flexDirection:"column",gap:14,borderLeft:`1px solid ${C.border}`,paddingLeft:16,paddingRight:4,maxHeight:graphH+40,overflowY:"auto"}}>
         <div style={grpT}>Display</div>
@@ -4221,6 +4249,12 @@ function NetworkPanel({records}){
           <option value="main">Main component</option><option value="all">All components</option><option value="full">All nodes (incl. unlinked)</option></select>)}
         <div style={grpT}>Layout</div>
         {field("Layout",<select value={layout} onChange={e=>setLayout(e.target.value)} style={selStyle}><option value="fa2">ForceAtlas2</option><option value="vos">VOS-inspired</option><option value="stress">Stress majorization</option><option value="d3">Force (classic)</option></select>)}
+        <div style={{fontSize:10,color:C.textDim,lineHeight:1.5,marginTop:-6}}>{layoutHelp}</div>
+        {layout==="stress"&&<>
+          <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={stressW} onChange={e=>setStressW(e.target.checked)} style={{accentColor:C.accent}}/>Use link strength</label>
+          {field("Weight exponent α",<select value={stressA} onChange={e=>setStressA(+e.target.value)} style={selStyle}><option value={2}>2 (local structure, default)</option><option value={1}>1</option><option value={0}>0 (global shape)</option></select>)}
+          {field("Iterations",<select value={stressI} onChange={e=>setStressI(+e.target.value)} style={selStyle}>{[100,300,600,1000].map(v=><option key={v} value={v}>{v}</option>)}</select>)}
+        </>}
         {hasSliders&&slider("Attraction",attr,setAttr,0.1,5,0.1)}
         {hasSliders&&slider("Repulsion",rep,setRep,0.1,5,0.1)}
         {layout==="fa2"&&slider("Gravity",grav,setGrav,0,0.5,0.01)}
@@ -4245,6 +4279,7 @@ function NetworkPanel({records}){
         <div style={grpT}>Nodes and labels</div>
         {field("Node size by",<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={selStyle} title="Documents/occurrences as before, or one of the metrics under Network statistics">{SNA_SIZE_OPTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>)}
         {slider("Node size",scale,setScale,0.3,4,0.1)}
+        <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={spheres} onChange={e=>setSpheres(e.target.checked)} style={{accentColor:C.accent}}/>Nodes as spheres</label>
         {field(`Label size ${labelSize} px`,<input type="range" min={6} max={24} step={1} value={labelSize} onChange={e=>setLabelSize(+e.target.value)} style={{width:"100%",accentColor:C.accent}}/>)}
         <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={labelScale} onChange={e=>setLabelScale(e.target.checked)} style={{accentColor:C.accent}}/>Scale labels with node size</label>
         {field(`Hide labels of smallest ${Math.round(labelHide*100)} %`,<input type="range" min={0} max={0.9} step={0.05} value={labelHide} onChange={e=>setLabelHide(+e.target.value)} style={{width:"100%",accentColor:C.accent}} title="Labels of the smallest nodes are hidden (the selected node keeps its label)"/>)}
@@ -4427,7 +4462,7 @@ function Dashboard({records,D,fileCount,fileLog,onReset,tab,setTab,focus,onFocus
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>
       <div style={{padding:"32px 36px 20px",borderBottom:`1px solid ${C.border}`,background:`linear-gradient(180deg,${C.cardHover} 0%,${C.bg} 100%)`}}>
         <div style={{display:"flex",alignItems:"baseline",gap:16,flexWrap:"wrap"}}>
-          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.999</span></h1>
+          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9991</span></h1>
           <span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>{recordCount.toLocaleString()} records · {fileCount} file{fileCount>1?"s":""} · {D.summary.yearRange}</span>
           <SourceBadges srcCounts={D.srcCounts} onClick={s=>openSet(`Records from ${SRC_LABELS[s]||s}`,D.records.map((r,i)=>srcsOf(r).includes(s)?i:-1).filter(i=>i>=0))}/>
           <span style={{marginLeft:"auto",fontSize:10,fontFamily:mono,color:saveState==="error"?C.rose:C.textDim}} title="The collection, including your additions, edits and removals, is kept in this browser">

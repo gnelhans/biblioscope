@@ -1,4 +1,4 @@
-# BiblioScope 0.999 – Student Manual
+# BiblioScope 0.9991 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -134,9 +134,11 @@ The status line shows how many nodes pass the thresholds and how many nodes and 
 | Layout | Character | Settings |
 |---|---|---|
 | **ForceAtlas2** | Force-based layout as in Gephi. Clear clusters. | *Attraction* (pulls linked nodes together), *Repulsion* (pushes all nodes apart), *Gravity* (pulls towards the center) |
-| **VOS-inspired** | Uses the same principle as VOSviewer. Recommended for comparisons with VOSviewer maps. | *Normalization* (association strength is VOSviewer's default), *Attraction* and *Repulsion* (whole numbers, attraction greater than repulsion; recommended 2 and 1) |
-| **Stress majorization** | Distances on screen follow the shortest paths in the network. Good overview of the overall structure. | none |
+| **VOS-inspired** | Uses the same principle as VOSviewer. Recommended for comparisons with VOSviewer maps. | *Normalization* (association strength is VOSviewer's default), *Attraction* and *Repulsion*: exponents of the distance in the VOS quality function, not strengths. Hence whole numbers, and attraction must be greater than repulsion. VOSviewer uses 2 and 1 and gives −2 to 2 as typical values. Lower values spread the map more evenly; higher values give tighter groups. |
+| **Stress majorization** | Distances on screen follow the shortest paths in the network. Good overview of the overall structure. | *Use link strength* (strong links count as short paths), *Weight exponent α* (2 = accurate neighbourhoods, default; 0 = accurate overall shape), *Iterations* |
 | **Force (classic)** | The animated layout from earlier versions. | none |
+
+A short description of the chosen layout is shown in the panel just below *Layout*. With *Nodes as spheres* (under *Nodes and labels*) the nodes are drawn as shaded spheres.
 
 All layouts except *Force* are computed once and then drawn. The VOS-inspired layout can take a few seconds for networks with several hundred nodes; the page does not respond meanwhile.
 
@@ -366,6 +368,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.999) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9991) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

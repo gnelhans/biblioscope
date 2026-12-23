@@ -1,5 +1,22 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.9991 (2026-12-23)
+
+**Networks**
+- Stress majorization har inställningar: *Use link strength*, *Weight exponent α* (2, 1, 0) och *Iterations*.
+- En beskrivning av varje layout står i panelen under *Layout*. För VOS förklaras att *Attraction* och *Repulsion* är exponenter för avståndet (heltal, attraktion större än repulsion, typiskt −2 till 2 enligt VOSviewer).
+- *Nodes as spheres* ritar noderna som skuggade klot.
+
+**Bygge**: med repots byggskript och beroenden från npm (filen 782 kB).
+
+**Att göra: nya visualiseringar (förslag 2026-12-21, utvärderas i tur och ordning)**
+- [ ] Landskap med höjdkurvor (täthet som VOSviewers moln, med isohypser och skuggning).
+- [ ] Jämförelse på samma karta (grupp A och B från Comparison, divergerande färgskala).
+- [ ] Kartans osäkerhet (upprepade körningar; halo för noder som byter kluster, spridningsyta för position).
+- [ ] Territorier (Voronoi-regioner per kluster, nyckelord som namn).
+- [ ] Matrisvy för täta nätverk.
+- [ ] Tidsanimering med fast layout.
+
 ## Version 0.999 (2026-12-21)
 
 **Networks**

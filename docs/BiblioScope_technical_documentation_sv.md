@@ -1,8 +1,8 @@
-# BiblioScope 0.999 – teknisk dokumentation
+# BiblioScope 0.9991 – teknisk dokumentation
 
-Datum: 2026-12-21. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
+Datum: 2026-12-23. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.999 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.9991 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -10,9 +10,9 @@ Dokumentet beskriver hur version 0.999 är uppbyggd och hur nätverksanalyserna 
 |---|---|
 | `src/App.jsx` | Hela applikationen (React). Källan till alla byggen. |
 | `src/main.jsx`, `src/index.css` | Startpunkt och tom stilfil. |
-| `biblioscope_utv/biblioscope0999.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
+| `biblioscope_utv/biblioscope09991.html` | Fristående byggd version, en enda HTML-fil (ca 690 kB). |
 | `biblioscope_utv/OA-augment_dev/open-sources-augmenter.html` | Open Sources Augmenter 2.2 (fristående, ersätter `openalex-augmenter.html`, som ligger kvar). |
-| `biblioscope_utv/biblioscope03.html` … `0998.html` | Tidigare versioner, oförändrade. |
+| `biblioscope_utv/biblioscope03.html` … `0999.html` | Tidigare versioner, oförändrade. |
 | `backup/` | Säkerhetskopior av `App.jsx` före 0.4, 0.4 och 0.5. |
 | `LICENSE`, `CITATION.cff` | Licens (MIT) och citeringsuppgifter. |
 | `package.json`, `vite.config.js`, `dist/` | Vite-projektet. `dist/` är ett äldre bygge och är inte uppdaterat till 0.7. |
@@ -269,6 +269,18 @@ Funktionerna ligger i `App.jsx` (avsnittet *SOCIAL NETWORK ANALYSIS METRICS*) oc
 **Etiketter.** `fontSize = labelSize × √(r / r_median)`, begränsad till [0,7; 2,2] × labelSize, när *Scale labels with node size* är på. `labelHide` döljer etiketter för noder med radie under motsvarande kvantil (vald nod undantagen).
 
 **Test (0.999).** Regressionstester identiska med 0.998 utom `t96_99`, där listan över inställningar har två nya val och nodernas pixelpositioner ändrats med kartans nya bredd; inställningar, zoom, positioner och val behölls. Co-citering på författare: etikettstorlek 9,4–17,2 px vid *Label size* 10, 13,2–24 px vid 14. Median år 2019–2024 (5–95 %). Okabe–Ito gav sex klusterfärger, samma färger i Historiograph.
+
+## 6o. Layoutinställningar och klot (0.9991)
+
+**Stress majorization.** `layoutStress(N, E, opt)`: `stressWeighted` ger länklängd = medelstyrka / länkens styrka (min 0,05) och kortaste vägar med Dijkstra (O(N²) per källa); annars antal steg (BFS) som förut. `stressAlpha` (2, 1, 0) är exponenten i vikten w_ij = d_ij^−α; `stressIters` (100–1000) antalet iterationer. Standard (oviktad, α = 2, 300 iterationer) ger samma layout som 0.999.
+
+**Hjälptext.** `layoutHelp` beskriver varje layout och står i panelen direkt under *Layout*. För VOS förklaras att attraktion och repulsion är exponenter (heltal, a > r; VOSviewer Online anger −2 till 2 som typiska värden).
+
+**Klot.** En delad `radialGradient` (ljus upptill till vänster, mörkare kant) läggs som en extra cirkel (`circle.sh`) över den färgade noden (`circle.nd`) när *Nodes as spheres* är på.
+
+**Bygge.** Från och med 0.9991 byggs filen med repots skript (`source/scripts/build-single-file.cjs`, beroenden från npm). Filen blev 782 kB mot 735 kB för 0.999; trolig orsak är nyare versioner av React och d3 från npm (inte kontrollerat).
+
+**Test (0.9991).** Ett nytt regressionsskript (inläsning av WoS + Scopus + OpenAlex; Overview med alla delvyer, Preview, fyra nätverk med positioner och nätverksmått, Historiograph, Cited Refs, Indicators, Comparison, Collection) gav identisk utdata för 0.999 och 0.9991. Stress: positionerna ändrades med *Use link strength*, α = 0 och 1000 iterationer. Klot: 150 skuggningscirklar, en gradient.
 
 ## 6b. Klustring (0.8)
 

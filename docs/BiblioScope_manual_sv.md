@@ -1,4 +1,4 @@
-# BiblioScope 0.999 – Instruktionsbok för studenter
+# BiblioScope 0.9991 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -135,9 +135,11 @@ Statusraden visar hur många noder som uppfyller gränsvärdena och hur många n
 | Layout | Karaktär | Inställningar |
 |---|---|---|
 | **ForceAtlas2** | Kraftbaserad layout som i Gephi. Tydliga kluster. | *Attraction* (drar ihop länkade noder), *Repulsion* (skjuter isär alla noder), *Gravity* (drar mot mitten) |
-| **VOS-inspired** | Bygger på samma princip som VOSviewer. Rekommenderas för jämförelser med VOSviewer-kartor. | *Normalization* (association strength är VOSviewers standard), *Attraction* och *Repulsion* (heltal, attraktion större än repulsion; rekommenderat 2 och 1) |
-| **Stress majorization** (stress-majorisering) | Avstånden på skärmen följer de kortaste vägarna i nätverket. Bra översikt över helheten. | inga |
+| **VOS-inspired** | Bygger på samma princip som VOSviewer. Rekommenderas för jämförelser med VOSviewer-kartor. | *Normalization* (association strength är VOSviewers standard), *Attraction* och *Repulsion*: exponenter för avståndet i VOS-metodens kvalitetsfunktion, inte styrkor. Därför heltal, och attraktionen måste vara större än repulsionen. VOSviewer använder 2 och 1 och anger −2 till 2 som typiska värden. Lägre värden sprider kartan jämnare, högre ger tätare grupper. |
+| **Stress majorization** (stress-majorisering) | Avstånden på skärmen följer de kortaste vägarna i nätverket. Bra översikt över helheten. | *Use link strength* (starka länkar räknas som korta vägar), *Weight exponent α* (2 = noggrant i grannskapen, standard; 0 = noggrant i helheten), *Iterations* |
 | **Force (classic)** | Den animerade layouten från tidigare versioner. | inga |
+
+En kort beskrivning av den valda layouten visas i panelen direkt under *Layout*. Med *Nodes as spheres* (under *Nodes and labels*) ritas noderna som skuggade klot.
 
 Alla layouter utom *Force* räknas ut en gång och ritas sedan. Den VOS-inspirerade layouten kan ta några sekunder för nätverk med flera hundra noder, och sidan svarar inte under tiden.
 
@@ -367,6 +369,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.999) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9991) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

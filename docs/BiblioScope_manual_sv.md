@@ -1,4 +1,4 @@
-# BiblioScope 0.9992 – Instruktionsbok för studenter
+# BiblioScope 0.9993 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -175,7 +175,10 @@ Klustringen beror inte på layouten. Ett kluster är ett förslag, inte ett fakt
   - Är noden en citerad referens som inte finns i samlingen visas referensen och, om den finns, DOI-länken.
   - För andra noder (författare, tidskrifter, organisationer, nyckelord) visas antalet poster och citeringar, och *Records* (i co-citering *Citing records*) listar posterna.
   - *Highlight links* tonar ned allt utom nodens länkar och grannar. Klickar du sedan på en granne flyttas markeringen dit; klick på bakgrunden tar bort den.
-- **Link shape** (länkarnas form): raka linjer eller bågar.
+  - *⬇ Report* (visas när en nod är markerad) laddar ned en liten rapport i HTML: en bild av den markerade delen av kartan, uppgifter om datasetet och kartan (poster, år, källor, analys, gränsvärden, antal noder, länkar och kluster) samt den valda noden och varje granne med länkvikt och kluster. Dokument får hela referensen med DOI-länk, LCS och GCS; författare, tidskrifter, organisationer och nyckelord får antal poster och sina tio mest citerade poster. Öppna filen i en webbläsare; den kan skrivas ut som PDF.
+- **Link shape** (länkarnas form): raka linjer, bågar eller *Bundled by cluster* (buntade efter kluster): varje länk dras genom centrum för nodernas kluster, så att länkar mellan samma två kluster löper samman (hierarkisk kantbuntning, Holten 2006). Buntningen gör huvudsambanden mellan kluster tydligare men döljer vilka enskilda noder som är länkade.
+- **Strongest links per node** (starkaste länkarna per nod): *All*, eller behåll bara varje nods 1, 2, 3, 5 eller 10 starkaste länkar (ett enkelt skelett, *backbone*). En länk behålls om den hör till de starkaste för någon av sina två noder. Styrkan följer *Link width by* (association strength om det är valt, annars antalet gemensamma enheter).
+- **Links shown** (reglage, 1–100 %): visar bara den starkaste andelen av de länkar som återstår, starkast först. Layout och kluster beräknas fortfarande på alla länkar; bara ritningen ändras. En markerad nods länkar visas alltid.
 - **Link width by** (länkbredd efter): antalet gemensamma enheter (gemensamma referenser, co-citeringar, samförekomster eller gemensamma poster), *association strength* (länkens styrka i förhållande till nodernas sammanlagda länkstyrka; visar oväntat starka länkar mellan små noder) eller lika bredd. Bredden följer kvadratroten, från den svagaste till den starkaste länken som visas.
 - **Flytta en nod:** dra den.
 - **Finjustera en nod:** klicka på den (den får en guldfärgad kant) och använd piltangenterna: 2 px per tryck, 10 px med Shift.
@@ -235,6 +238,7 @@ Publikationerna delas i kluster efter vem som citerar vem inom samlingen (direkt
 - **Resolution** och **Min. size** fungerar som i *Networks*: högre upplösning ger fler och mindre kluster; mindre kluster slås ihop med det kluster de citerar eller citeras av mest.
 - **Colour**: efter kluster (standard) eller som tidigare (citerad lokalt eller inte).
 - **Node size**: LCS (standard), GCS, PageRank, Authority eller SPC.
+- **Links** (länkar): *Arrows* (pilar, standard; pilspetsen vid den citerade publikationen), *Tapered* (avsmalnande: länken är bred vid den citerande publikationen och smalnar av mot den citerade, vilket är lättare att läsa när många länkar överlappar) eller *Plain lines* (enkla linjer).
 - **Show**: alla kluster eller ett kluster. Med ett kluster hämtas *Top N* ur det klustret och *Main path* beräknas inom klustret.
 
 Under grafen finns ett kort för varje kluster med storlek, år, antal citeringar inom klustret och från andra kluster, de mest utmärkande nyckelorden och klustrets tre **nyckelposter**, rangordnade efter måttet som valts under *Filter* (SPC för *Main path*). Klicka på ett kort för att visa bara det klustret; klicka på en titel för att öppna posten.
@@ -376,6 +380,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9992) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9993) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

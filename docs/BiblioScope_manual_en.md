@@ -1,4 +1,4 @@
-# BiblioScope 0.9992 – Student Manual
+# BiblioScope 0.9993 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -174,7 +174,10 @@ At the top you choose which network is built (*Analysis*, *Unit*, thresholds). H
   - If the node is a cited reference that is not in the collection, it shows the reference and, if available, the DOI link.
   - For other nodes (authors, journals, organisations, keywords) it shows the number of records and citations, and *Records* (in co-citation *Citing records*) lists the records.
   - *Highlight links* dims everything except the node's links and neighbours. Clicking a neighbour then moves the highlight there; clicking the background removes it.
-- **Link shape**: straight lines or arcs.
+  - *⬇ Report* (shown while a node is highlighted) downloads a small HTML report: a picture of the highlighted part of the map, the data set and map settings (records, years, sources, analysis, thresholds, number of nodes, links and clusters), and the selected node and each neighbour with link weight and cluster. Documents get their full reference with DOI link, LCS and GCS; authors, journals, organisations and keywords get their number of records and their ten most cited records. Open the file in a browser; it can be printed to PDF.
+- **Link shape**: straight lines, arcs, or *Bundled by cluster*: each link is drawn through the centres of its nodes' clusters, so links between the same two clusters run together (hierarchical edge bundling, Holten 2006). Bundling makes the main connections between clusters easier to see but hides which individual nodes are linked.
+- **Strongest links per node**: *All*, or keep only each node's 1, 2, 3, 5 or 10 strongest links (a simple backbone). A link is kept if it is among the strongest for either of its nodes. Strength follows *Link width by* (association strength when chosen, otherwise the number of shared items).
+- **Links shown** (slider, 1–100 %): shows only the strongest share of the links that remain, strongest first. The layout and the clusters are still computed from all links; only the drawing changes. Links of a highlighted node are always shown.
 - **Link width by**: the number of shared items (shared references, co-citations, co-occurrences or shared records), *association strength* (the link's strength relative to the nodes' total link strength; shows unexpectedly strong links between small nodes) or equal width. The width follows the square root, from the weakest to the strongest link shown.
 - **Move a node:** drag it.
 - **Nudge a node:** click it (it gets a gold outline), then use the arrow keys: 2 px per press, 10 px with Shift.
@@ -234,6 +237,7 @@ The publications are grouped into clusters by who cites whom within the collecti
 - **Resolution** and **Min. size** work as in *Networks*: a higher resolution gives more and smaller clusters; smaller clusters are merged into the cluster they cite or are cited by most.
 - **Colour**: by cluster (default) or as before (cited locally or not).
 - **Node size**: LCS (default), GCS, PageRank, Authority or SPC.
+- **Links**: *Arrows* (default; arrowhead at the cited publication), *Tapered* (each link is wide at the citing publication and narrows towards the cited one, which is easier to read when many links overlap) or *Plain lines*.
 - **Show**: all clusters or one cluster. With one cluster, *Top N* is taken from that cluster, and *Main path* is computed within the cluster.
 
 Below the graph, a card for each cluster gives its size, years, the number of citations within the cluster and from other clusters, its most characteristic keywords, and its three **key records**, ranked by the measure chosen under *Filter* (SPC for *Main path*). Click a card to show only that cluster; click a title to open the record.
@@ -375,6 +379,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9992) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9993) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

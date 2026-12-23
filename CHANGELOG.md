@@ -1,5 +1,20 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.9993 (2026-12-24)
+
+**Networks**
+- *Links shown* (reglage): visa bara den starkaste andelen av länkarna.
+- *Strongest links per node*: behåll bara varje nods 1–10 starkaste länkar (backbone).
+- *Link shape*: nytt val *Bundled by cluster* (kantbuntning genom klustrens centrum).
+- *⬇ Report* i nodrutan när en nod är markerad: HTML-rapport med bild av det markerade nätverket, referenser med DOI, LCS och GCS för varje nod samt uppgifter om dataset och karta.
+
+**Historiograph**
+- *Links*: pilar, avsmalnande länkar eller enkla linjer.
+
+**Att göra**
+- [ ] Rapporten: välja ljus bakgrund och exportera som PDF direkt.
+- [ ] Buntning med fler nivåer (underkluster) eller kraftbaserad buntning (FDEB).
+
 ## Version 0.9992 (2026-12-24)
 
 **Networks**
@@ -8,7 +23,7 @@
 - Rättat: *Hide labels of smallest* dolde inga etiketter när alla noder var lika stora (t.ex. koppling på artikelnivå). Noderna rangordnas nu efter storlek och därefter antal länkar.
 
 **Att göra**
-- [ ] Länkar: kantbuntning (edge bundling) och visning av bara de starkaste länkarna per nod (backbone).
+- [x] Länkar: kantbuntning (edge bundling) och visning av bara de starkaste länkarna per nod (backbone). Klart i 0.9993.
 
 ## Version 0.9991 (2026-12-23)
 

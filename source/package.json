@@ -1,7 +1,7 @@
 {
   "name": "biblioscope",
   "private": true,
-  "version": "0.9.992",
+  "version": "0.9.993",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,10 +11,10 @@
     "build:single": "node scripts/build-single-file.cjs"
   },
   "dependencies": {
-    "d3": "^7.9.0",
-    "jszip": "^3.10.1",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
+    "d3": "^7.9.2",
+    "jszip": "^3.10.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   },
@@ -23,12 +23,12 @@
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
+    "esbuild": "^0.25.12",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
-    "vite": "^7.3.1",
-    "esbuild": "^0.25.0"
+    "vite": "^7.3.1"
   },
   "license": "MIT",
   "description": "BiblioScope: a browser-based tool for bibliometric analysis and network mapping",

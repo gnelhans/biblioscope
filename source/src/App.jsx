@@ -1577,13 +1577,23 @@ function citingIdx(hc,idx){const s=new Set();for(const e of hc.edges)if(e.target
 function citingTitle(records,idx){const t=records[idx];return t?`Records in the collection citing: ${t.au[0]||"[Anonymous]"}, ${t.py||"n.d."}, ${t.ti}`:"Citing records";}
 function openPaperLink(p){const u=paperLink(p);if(u)window.open(u,"_blank","noopener,noreferrer");}
 
-function PaperHistoriograph({papers,edges,filterMode,topN,mainPath,rank,restrict,colorOf,sizeOf,info}){const filtered=useMemo(()=>{if(filterMode==="mainpath"&&mainPath){const S=new Set(mainPath.nodes.filter(i=>!restrict||restrict.has(i)));const A=new Map(mainPath.arcs.map(a=>[a.to+">"+a.from,a]));return{papers:papers.filter(p=>S.has(p.idx)),edges:edges.filter(e=>A.has(e.source+">"+e.target)).map(e=>({...e,mp:A.get(e.source+">"+e.target)}))};}const pool=restrict?papers.filter(p=>restrict.has(p.idx)):papers;let sorted;if(rank)sorted=[...pool].sort((a,b)=>(rank(b)-rank(a))||(b.lcs-a.lcs)||(b.gcs-a.gcs));else if(filterMode==="gcs")sorted=[...pool].sort((a,b)=>b.gcs-a.gcs);else if(filterMode==="lcs")sorted=[...pool].sort((a,b)=>b.lcs-a.lcs);else sorted=[...pool].sort((a,b)=>(b.lcs+b.lcr)-(a.lcs+a.lcr));const selected=new Set(sorted.slice(0,topN).map(p=>p.idx));return{papers:papers.filter(p=>selected.has(p.idx)),edges:edges.filter(e=>selected.has(e.source)&&selected.has(e.target))};},[papers,edges,filterMode,topN,mainPath,rank,restrict]);const wr=useRef(),sr=useRef(),w=useW(wr);const{papers:aP,edges:aE}=filtered;const activeIdx=new Set();for(const e of aE){activeIdx.add(e.source);activeIdx.add(e.target);}const h=Math.max(300,aP.length*22+120);useEffect(()=>{if(!sr.current)return;const svg=d3.select(sr.current);svg.selectAll("*").remove();if(!aP.length){svg.append("text").attr("x",w/2).attr("y",60).attr("text-anchor","middle").attr("fill",C.textDim).attr("font-size",13).text("No papers match the current filter.");return;}if(!aE.length){svg.append("text").attr("x",w/2).attr("y",60).attr("text-anchor","middle").attr("fill",C.textDim).attr("font-size",13).text(`${aP.length} papers selected but no local citation links.`);return;}const zoomG=svg.append("g");const zoom=d3.zoom().scaleExtent([.2,8]).on("zoom",e=>zoomG.attr("transform",e.transform));svg.call(zoom);svg.append("text").attr("x",w-8).attr("y",16).attr("text-anchor","end").attr("fill",C.textDim).attr("font-size",9).attr("font-family",mono).attr("opacity",.5).text("scroll to zoom · drag to pan");svg.on("dblclick.zoom",()=>svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity));const m={top:30,right:40,bottom:30,left:60},cw=w-m.left-m.right,ch=h-m.top-m.bottom;const g=zoomG.append("g").attr("transform",`translate(${m.left},${m.top})`);const years=[...new Set(aP.map(p=>p.py))].sort();const yScale=d3.scalePoint().domain(years).range([0,ch]).padding(.5);const byYear=new Map();for(const p of aP){if(!byYear.has(p.py))byYear.set(p.py,[]);byYear.get(p.py).push(p);}const posMap=new Map();for(const[yr,ps]of byYear){ps.sort((a,b)=>b.lcs-a.lcs);const yy=yScale(yr);const spacing=Math.min(70,cw/(ps.length+1));const startX=(cw-spacing*(ps.length-1))/2;ps.forEach((p,i)=>posMap.set(p.idx,{x:startX+i*spacing,y:yy}));}for(const yr of years){g.append("text").attr("x",-10).attr("y",yScale(yr)+4).attr("text-anchor","end").attr("fill",C.textDim).attr("font-size",11).attr("font-family",mono).text(yr);g.append("line").attr("x1",0).attr("x2",cw).attr("y1",yScale(yr)).attr("y2",yScale(yr)).attr("stroke",C.border).attr("stroke-opacity",.3).attr("stroke-dasharray","3,3");}{const dm=svg.append("defs");dm.append("marker").attr("id","ahpm").attr("viewBox","0 -5 10 10").attr("refX",13).attr("refY",0).attr("markerUnits","userSpaceOnUse").attr("markerWidth",10).attr("markerHeight",10).attr("orient","auto").append("path").attr("d","M0,-4L10,0L0,4").attr("fill",C.accent).attr("opacity",.8);}svg.append("defs").append("marker").attr("id","ahp").attr("viewBox","0 -5 10 10").attr("refX",12).attr("refY",0).attr("markerWidth",6).attr("markerHeight",6).attr("orient","auto").append("path").attr("d","M0,-4L10,0L0,4").attr("fill",C.accent).attr("opacity",.6);const maxSpc=Math.max(1e-12,...aE.map(e=>e.mp?e.mp.spc:0));for(const e of aE){const s=posMap.get(e.source),t=posMap.get(e.target);if(!s||!t)continue;const dx=t.x-s.x;const cx1=s.x+dx*.3+(Math.abs(dx)<20?(dx>=0?30:-30):0);const ep=g.append("path").attr("d",`M${s.x},${s.y} Q${cx1},${s.y+(t.y-s.y)*.5} ${t.x},${t.y}`).attr("fill","none").attr("stroke",C.accent).attr("stroke-width",e.mp?1.5+4.5*e.mp.spc/maxSpc:1.5).attr("stroke-opacity",e.mp?.7:.4).attr("marker-end",e.mp?"url(#ahpm)":"url(#ahp)");if(e.mp)ep.append("title").text(`SPC ${e.mp.spc.toLocaleString("en")} (${(100*e.mp.norm).toFixed(1)} % of all source–sink paths)`);}const sv=p=>sizeOf?sizeOf(p):p.lcs;const maxLCS=Math.max(...aP.map(sv),1e-12);const rScale=d3.scaleSqrt().domain([0,maxLCS]).range([6,18]);const tt=svg.append("g").style("display","none");tt.append("rect").attr("rx",4).attr("fill",C.card).attr("stroke",C.border);const ttText=tt.append("text").attr("fill",C.text).attr("font-size",10);for(const p of aP){const pos=posMap.get(p.idx);if(!pos)continue;const r=rScale(sv(p));const inNet=activeIdx.has(p.idx);const ng=g.append("g").attr("transform",`translate(${pos.x},${pos.y})`).style("cursor","pointer");ng.append("circle").attr("r",r).attr("fill",colorOf?colorOf(p):inNet?(p.lcs>0?C.accent:C.teal):`${C.textDim}44`).attr("opacity",colorOf&&!inNet?.45:.8).attr("stroke",C.bg).attr("stroke-width",2);const label=p.au[0]?p.au[0].split(",")[0]:"?";ng.append("text").attr("y",r+14).attr("text-anchor","middle").attr("fill",C.textDim).attr("font-size",9).text(`${label} ${p.py}`);ng.on("click",()=>openPaperLink(p));ng.on("mouseenter",function(){d3.select(this).select("circle").attr("opacity",1).attr("stroke",C.accent);const lines=[p.au[0]||"?",p.ti.slice(0,50)+(p.ti.length>50?"…":""),`${p.so} (${p.py})`,`GCS:${p.gcs} LCS:${p.lcs} LCR:${p.lcr}`,...(info?[info(p)]:[]),`Click opens: ${paperLinkKind(p)}`];ttText.selectAll("tspan").remove();lines.forEach((l,i)=>ttText.append("tspan").attr("x",8).attr("dy",i===0?14:14).text(l).attr("font-weight",i===0?700:400).attr("fill",i===3?C.accent:C.text));const bb=ttText.node().getBBox();tt.select("rect").attr("width",bb.width+16).attr("height",bb.height+12);const zt=d3.zoomTransform(svg.node());tt.attr("transform",`translate(${Math.min(zt.applyX(pos.x+m.left)+20,w-bb.width-40)},${Math.min(zt.applyY(pos.y+m.top)-20,h-bb.height-20)})`).style("display",null);}).on("mouseleave",function(){d3.select(this).select("circle").attr("opacity",.8).attr("stroke",C.bg);tt.style("display","none");});}
-  },[aP,aE,w,h,colorOf,sizeOf,info]);return<div ref={wr} style={{width:"100%",overflowX:"auto"}}><svg ref={sr} width={w} height={h} style={{display:"block",maxWidth:"100%"}}/></div>;}
+
+// Tapered link along a quadratic curve (0.9993): width w0 at the start, w1 at the end, as a filled outline
+function taperedQuadPath(x1,y1,cx,cy,x2,y2,w0,w1){
+  const N=16,L=[],R=[];
+  for(let i=0;i<=N;i++){const t=i/N,u=1-t;
+    const x=u*u*x1+2*u*t*cx+t*t*x2,y=u*u*y1+2*u*t*cy+t*t*y2;
+    let dx=2*u*(cx-x1)+2*t*(x2-cx),dy=2*u*(cy-y1)+2*t*(y2-cy);const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
+    const hw=(w0+(w1-w0)*t)/2;L.push([x-dy*hw,y+dx*hw]);R.push([x+dy*hw,y-dx*hw]);}
+  return "M"+L.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join("L")+"L"+R.reverse().map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join("L")+"Z";
+}
+function PaperHistoriograph({papers,edges,filterMode,topN,mainPath,rank,restrict,colorOf,sizeOf,info,edgeStyle="arrows"}){const filtered=useMemo(()=>{if(filterMode==="mainpath"&&mainPath){const S=new Set(mainPath.nodes.filter(i=>!restrict||restrict.has(i)));const A=new Map(mainPath.arcs.map(a=>[a.to+">"+a.from,a]));return{papers:papers.filter(p=>S.has(p.idx)),edges:edges.filter(e=>A.has(e.source+">"+e.target)).map(e=>({...e,mp:A.get(e.source+">"+e.target)}))};}const pool=restrict?papers.filter(p=>restrict.has(p.idx)):papers;let sorted;if(rank)sorted=[...pool].sort((a,b)=>(rank(b)-rank(a))||(b.lcs-a.lcs)||(b.gcs-a.gcs));else if(filterMode==="gcs")sorted=[...pool].sort((a,b)=>b.gcs-a.gcs);else if(filterMode==="lcs")sorted=[...pool].sort((a,b)=>b.lcs-a.lcs);else sorted=[...pool].sort((a,b)=>(b.lcs+b.lcr)-(a.lcs+a.lcr));const selected=new Set(sorted.slice(0,topN).map(p=>p.idx));return{papers:papers.filter(p=>selected.has(p.idx)),edges:edges.filter(e=>selected.has(e.source)&&selected.has(e.target))};},[papers,edges,filterMode,topN,mainPath,rank,restrict]);const wr=useRef(),sr=useRef(),w=useW(wr);const{papers:aP,edges:aE}=filtered;const activeIdx=new Set();for(const e of aE){activeIdx.add(e.source);activeIdx.add(e.target);}const h=Math.max(300,aP.length*22+120);useEffect(()=>{if(!sr.current)return;const svg=d3.select(sr.current);svg.selectAll("*").remove();if(!aP.length){svg.append("text").attr("x",w/2).attr("y",60).attr("text-anchor","middle").attr("fill",C.textDim).attr("font-size",13).text("No papers match the current filter.");return;}if(!aE.length){svg.append("text").attr("x",w/2).attr("y",60).attr("text-anchor","middle").attr("fill",C.textDim).attr("font-size",13).text(`${aP.length} papers selected but no local citation links.`);return;}const zoomG=svg.append("g");const zoom=d3.zoom().scaleExtent([.2,8]).on("zoom",e=>zoomG.attr("transform",e.transform));svg.call(zoom);svg.append("text").attr("x",w-8).attr("y",16).attr("text-anchor","end").attr("fill",C.textDim).attr("font-size",9).attr("font-family",mono).attr("opacity",.5).text("scroll to zoom · drag to pan");svg.on("dblclick.zoom",()=>svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity));const m={top:30,right:40,bottom:30,left:60},cw=w-m.left-m.right,ch=h-m.top-m.bottom;const g=zoomG.append("g").attr("transform",`translate(${m.left},${m.top})`);const years=[...new Set(aP.map(p=>p.py))].sort();const yScale=d3.scalePoint().domain(years).range([0,ch]).padding(.5);const byYear=new Map();for(const p of aP){if(!byYear.has(p.py))byYear.set(p.py,[]);byYear.get(p.py).push(p);}const posMap=new Map();for(const[yr,ps]of byYear){ps.sort((a,b)=>b.lcs-a.lcs);const yy=yScale(yr);const spacing=Math.min(70,cw/(ps.length+1));const startX=(cw-spacing*(ps.length-1))/2;ps.forEach((p,i)=>posMap.set(p.idx,{x:startX+i*spacing,y:yy}));}for(const yr of years){g.append("text").attr("x",-10).attr("y",yScale(yr)+4).attr("text-anchor","end").attr("fill",C.textDim).attr("font-size",11).attr("font-family",mono).text(yr);g.append("line").attr("x1",0).attr("x2",cw).attr("y1",yScale(yr)).attr("y2",yScale(yr)).attr("stroke",C.border).attr("stroke-opacity",.3).attr("stroke-dasharray","3,3");}{const dm=svg.append("defs");dm.append("marker").attr("id","ahpm").attr("viewBox","0 -5 10 10").attr("refX",13).attr("refY",0).attr("markerUnits","userSpaceOnUse").attr("markerWidth",10).attr("markerHeight",10).attr("orient","auto").append("path").attr("d","M0,-4L10,0L0,4").attr("fill",C.accent).attr("opacity",.8);}svg.append("defs").append("marker").attr("id","ahp").attr("viewBox","0 -5 10 10").attr("refX",12).attr("refY",0).attr("markerWidth",6).attr("markerHeight",6).attr("orient","auto").append("path").attr("d","M0,-4L10,0L0,4").attr("fill",C.accent).attr("opacity",.6);const maxSpc=Math.max(1e-12,...aE.map(e=>e.mp?e.mp.spc:0));for(const e of aE){const s=posMap.get(e.source),t=posMap.get(e.target);if(!s||!t)continue;const dx=t.x-s.x;const cx1=s.x+dx*.3+(Math.abs(dx)<20?(dx>=0?30:-30):0);const ew=e.mp?1.5+4.5*e.mp.spc/maxSpc:1.5,cy1=s.y+(t.y-s.y)*.5;const ep=edgeStyle==="tapered"?g.append("path").attr("d",taperedQuadPath(s.x,s.y,cx1,cy1,t.x,t.y,Math.max(3,ew*2.2),0.4)).attr("fill",C.accent).attr("fill-opacity",e.mp?.6:.32).attr("stroke","none"):g.append("path").attr("d",`M${s.x},${s.y} Q${cx1},${cy1} ${t.x},${t.y}`).attr("fill","none").attr("stroke",C.accent).attr("stroke-width",ew).attr("stroke-opacity",e.mp?.7:.4).attr("marker-end",edgeStyle==="plain"?null:(e.mp?"url(#ahpm)":"url(#ahp)"));if(e.mp)ep.append("title").text(`SPC ${e.mp.spc.toLocaleString("en")} (${(100*e.mp.norm).toFixed(1)} % of all source–sink paths)`);}const sv=p=>sizeOf?sizeOf(p):p.lcs;const maxLCS=Math.max(...aP.map(sv),1e-12);const rScale=d3.scaleSqrt().domain([0,maxLCS]).range([6,18]);const tt=svg.append("g").style("display","none");tt.append("rect").attr("rx",4).attr("fill",C.card).attr("stroke",C.border);const ttText=tt.append("text").attr("fill",C.text).attr("font-size",10);for(const p of aP){const pos=posMap.get(p.idx);if(!pos)continue;const r=rScale(sv(p));const inNet=activeIdx.has(p.idx);const ng=g.append("g").attr("transform",`translate(${pos.x},${pos.y})`).style("cursor","pointer");ng.append("circle").attr("r",r).attr("fill",colorOf?colorOf(p):inNet?(p.lcs>0?C.accent:C.teal):`${C.textDim}44`).attr("opacity",colorOf&&!inNet?.45:.8).attr("stroke",C.bg).attr("stroke-width",2);const label=p.au[0]?p.au[0].split(",")[0]:"?";ng.append("text").attr("y",r+14).attr("text-anchor","middle").attr("fill",C.textDim).attr("font-size",9).text(`${label} ${p.py}`);ng.on("click",()=>openPaperLink(p));ng.on("mouseenter",function(){d3.select(this).select("circle").attr("opacity",1).attr("stroke",C.accent);const lines=[p.au[0]||"?",p.ti.slice(0,50)+(p.ti.length>50?"…":""),`${p.so} (${p.py})`,`GCS:${p.gcs} LCS:${p.lcs} LCR:${p.lcr}`,...(info?[info(p)]:[]),`Click opens: ${paperLinkKind(p)}`];ttText.selectAll("tspan").remove();lines.forEach((l,i)=>ttText.append("tspan").attr("x",8).attr("dy",i===0?14:14).text(l).attr("font-weight",i===0?700:400).attr("fill",i===3?C.accent:C.text));const bb=ttText.node().getBBox();tt.select("rect").attr("width",bb.width+16).attr("height",bb.height+12);const zt=d3.zoomTransform(svg.node());tt.attr("transform",`translate(${Math.min(zt.applyX(pos.x+m.left)+20,w-bb.width-40)},${Math.min(zt.applyY(pos.y+m.top)-20,h-bb.height-20)})`).style("display",null);}).on("mouseleave",function(){d3.select(this).select("circle").attr("opacity",.8).attr("stroke",C.bg);tt.style("display","none");});}
+  },[aP,aE,w,h,colorOf,sizeOf,info,edgeStyle]);return<div ref={wr} style={{width:"100%",overflowX:"auto"}}><svg ref={sr} width={w} height={h} style={{display:"block",maxWidth:"100%"}}/></div>;}
 
 function HistCitePanel({hc,records}){const[view,setView]=useTabState("HistCitePanel.view","papers");const[selEnt,setSelEnt]=useState(null);useEffect(()=>setSelEnt(null),[view]);const[recView,setRecView]=useState(null);
 const affOf=useMemo(()=>{const a=new Map(),s=new Map();(records||[]).forEach((r,i)=>{a.set(i,recordUnitKeys(r,"affiliation"));s.set(i,recordUnitKeys(r,"affiliation_sub"));});return{a,s};},[records]);
 const getters=useMemo(()=>({authors:p=>p.au.slice(0,3),journals:p=>p.so?[p.so]:[],countries:p=>p.coNorm||[],institutions:p=>affOf.a.get(p.idx)||[],institutions_sub:p=>affOf.s.get(p.idx)||[]}),[affOf]);const[filterMode,setFilterMode]=useTabState("HistCitePanel.filterMode","lcs");const[topN,setTopN]=useTabState("HistCitePanel.topN",30);const[mpMethod,setMpMethod]=useTabState("HistCitePanel.mpMethod","global");const[keyK,setKeyK]=useTabState("HistCitePanel.keyK",1);const mp=useMemo(()=>mainPathAnalysis(hc.papers,hc.edges,{method:mpMethod,keyRoutes:keyK}),[hc,mpMethod,keyK]);const cm=useMemo(()=>computeCitationMetrics(hc.papers,hc.edges),[hc]);const cmMap=useMemo(()=>new Map(cm.map(x=>[x.idx,x])),[cm]);
-const[hcRes,setHcRes]=useTabState("HistCitePanel.hcRes",1);const[hcMinCl,setHcMinCl]=useTabState("HistCitePanel.hcMinCl",2);const[colorBy,setColorBy]=useTabState("HistCitePanel.colorBy","cluster");const[sizeBy,setSizeBy]=useTabState("HistCitePanel.sizeBy","lcs");const[clFocus,setClFocus]=useState(null);
+const[hcRes,setHcRes]=useTabState("HistCitePanel.hcRes",1);const[hcMinCl,setHcMinCl]=useTabState("HistCitePanel.hcMinCl",2);const[colorBy,setColorBy]=useTabState("HistCitePanel.colorBy","cluster");const[sizeBy,setSizeBy]=useTabState("HistCitePanel.sizeBy","lcs");const[edgeStyle,setEdgeStyle]=useTabState("HistCitePanel.edgeStyle","arrows");const[clFocus,setClFocus]=useState(null);
 const hcClus=useMemo(()=>{const links=hc.edges.filter(e=>e.source!==e.target).map(e=>({source:e.source,target:e.target,w:1}));return clusterNetwork({nodes:hc.papers.map(p=>({id:p.idx,count:p.lcs+1})),links,layoutLinks:links},{resolution:hcRes,minSize:hcMinCl});},[hc,hcRes,hcMinCl]);
 useEffect(()=>{setClFocus(null);},[hcClus]);
 const HC_MEASURES=useMemo(()=>({gcs:{l:"GCS",f:p=>p.gcs},lcs:{l:"LCS",f:p=>p.lcs},linkage:{l:"LCS + LCR",f:p=>p.lcs+p.lcr},pagerank:{l:"PageRank",f:p=>cmMap.get(p.idx)?.pagerank||0,d:5},authority:{l:"Authority",f:p=>cmMap.get(p.idx)?.authority||0,d:3},spc:{l:"SPC",f:p=>mp.nodeSPC.get(p.idx)||0}}),[cmMap,mp]);
@@ -1607,13 +1617,14 @@ const clSummary=useMemo(()=>clusterSummaries(hc,records||[],hcClus,rankM.f),[hc,
         <label style={{display:"flex",alignItems:"center",gap:6}}>Show<select value={clFocus==null?"":clFocus} onChange={e=>setClFocus(e.target.value===""?null:+e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}><option value="">All clusters</option>{hcClus.clusters.map(c=><option key={c.id} value={c.id}>Cluster {c.id+1} ({c.size})</option>)}</select></label>
         <label style={{display:"flex",alignItems:"center",gap:6}}>Colour<select value={colorBy} onChange={e=>setColorBy(e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}><option value="cluster">Clusters</option><option value="lcs">Cited locally or not (as before)</option></select></label>
         <label style={{display:"flex",alignItems:"center",gap:6}}>Node size<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}>{["lcs","gcs","pagerank","authority","spc"].map(k=><option key={k} value={k}>{HC_MEASURES[k].l}</option>)}</select></label>
+        <label style={{display:"flex",alignItems:"center",gap:6}} title="Direction of the citations: from the citing to the cited record. Tapered links are wide at the citing and narrow at the cited record (Holten & van Wijk 2009 found them easier to read than arrows).">Links<select value={edgeStyle} onChange={e=>setEdgeStyle(e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}><option value="arrows">Arrows</option><option value="tapered">Tapered</option><option value="plain">Plain lines</option></select></label>
       </div>}
       <SectionTitle icon="📜">{view==="papers"?"Historiograph":({authors:"Authors",journals:"Journals",countries:"Countries",institutions:"Institutions",institutions_sub:"Institutions with Subdivision"}[view])+" Citation Flow"}</SectionTitle>
       {view!=="papers"&&<div style={{fontSize:10,color:C.textDim,marginBottom:8}}>Click a node or an arrow to list the citations behind it below the network.</div>}
       {view==="papers"&&filterMode==="mainpath"&&<div style={{fontSize:10.5,color:C.textDim,marginBottom:10,lineHeight:1.55}}>
         <div style={{color:C.text,marginBottom:4}}>Main path{clFocus!=null?` within cluster ${clFocus+1}`:""}: <b style={{color:C.accent}}>{mpView.nodes.length}</b> records and <b style={{color:C.accent}}>{mpView.arcs.length}</b> citations, from a citation network of {mpView.networkNodes} records with local links and {mpView.networkArcs} citations ({mpView.sources} sources, {mpView.sinks} sinks, {mpView.total>=1e6?mpView.total.toExponential(2):mpView.total.toLocaleString("en")} source–sink paths){mpView.dropped?` · ${mpView.dropped} citation${mpView.dropped===1?"":"s"} left out to break citation cycles`:""}.</div>
         Each citation is weighted by its search path count (SPC): the number of paths from a source (a record that cites no other record in the collection) to a sink (a record not cited within the collection) that run through it. The main path follows the heaviest citations and is read as the backbone of the field's development in this collection (Hummon &amp; Doreian 1989; for HistCite historiograms, Lucio-Arias &amp; Leydesdorff 2008). Global search keeps the source–sink path(s) with the largest total SPC; local forward search starts at the heaviest citation from a source and follows the heaviest citation onwards; key-route search starts at the heaviest citations anywhere and extends them both ways (Liu &amp; Lu 2012). Ties are all kept. Arrow width shows SPC; hover over an arrow for the value. The result depends on which records the collection contains.</div>}
-      {view==="papers"&&<PaperHistoriograph papers={hc.papers} edges={hc.edges} filterMode={filterMode} topN={topN} mainPath={mpView} rank={filterMode==="mainpath"?null:rankM.f} restrict={restrict} colorOf={colorOf} sizeOf={sizeOf} info={info}/>}
+      {view==="papers"&&<PaperHistoriograph papers={hc.papers} edges={hc.edges} filterMode={filterMode} topN={topN} mainPath={mpView} rank={filterMode==="mainpath"?null:rankM.f} restrict={restrict} colorOf={colorOf} sizeOf={sizeOf} info={info} edgeStyle={edgeStyle}/>}
       {view==="papers"&&<HistClusterLegend sum={clSummary} clus={hcClus} focus={clFocus} setFocus={setClFocus} rankM={rankM} fmtM={fmtM} onOpenRecord={i=>setRecView({idx:i})} records={records}/>}
       {view==="papers"&&<CitationMetricsTable hc={hc} records={records||[]} cm={cm} mp={mp} mainOn={filterMode==="mainpath"} onOpenRecord={i=>setRecView({idx:i})} clusterOf={clusterOf} restrict={restrict} focus={clFocus}/>}
       {view==="authors"&&<FlowNetwork network={authorFlow} label="author" selected={selEnt} onSelect={setSelEnt}/>}
@@ -2894,7 +2905,7 @@ function UploadScreen({onData,saved,onResume,onDiscard}){
   const handleDrop=useCallback(e=>{e.preventDefault();setDragging(false);if(e.dataTransfer.files.length)processFiles(e.dataTransfer.files);},[processFiles]);
   return(
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:40}}>
-      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9992</span></h1>
+      <h1 style={{fontSize:48,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9993</span></h1>
       <p style={{color:C.textDim,fontSize:14,marginTop:12,marginBottom:40,textAlign:"center",maxWidth:520,lineHeight:1.6}}>Bibliometric dashboard with local citation analysis and historiographs.<br/>Import from <span style={{color:SRC_COLORS.wos}}>Web of Science</span>, <span style={{color:SRC_COLORS.scopus}}>Scopus</span>, and <span style={{color:SRC_COLORS.openalex}}>OpenAlex</span> — or mix them.</p>
       {saved&&<div style={{width:"100%",maxWidth:560,marginBottom:20,background:C.card,border:`1px solid ${C.teal}55`,borderRadius:12,padding:"16px 20px",display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
         <div style={{flex:1,minWidth:220}}>
@@ -3260,6 +3271,7 @@ function layoutStress(N,E,opt={}){
    the Louvain method (local moving + aggregation), several random starts. Clusters smaller than the
    minimum size are merged into the cluster they are most strongly linked to; isolated nodes stay unclustered. */
 const CLUSTER_PAL=["#e15759","#59a14f","#4e79a7","#edc948","#b07aa1","#76b7b2","#f28e2b","#9c755f","#ff9da7","#86bc86","#a0cbe8","#d4a6c8","#bab0ac","#8cd17d"];
+const BS_VERSION="0.9993";   // shown in reports; keep in step with the header and package.json
 /* Colour palettes (0.999). Categorical ones for clusters; the colour-blind safe ones do not repeat:
    clusters beyond the palette are grey. Okabe & Ito 2008; Tol 2021 (personal.sron.nl/~pault); ColorBrewer (Brewer). */
 const CAT_PALETTES={
@@ -3363,7 +3375,7 @@ function layoutNetwork(network,method,opt){
 
 // Renders network positions (x, y in [-1, 1]) with zoom and pan. Nodes can be dragged, selected and nudged.
 // Positions are drawn in a separate effect so the zoom state survives while a node is dragged.
-function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default",spheres=false,linkStyle="straight",linkWidth="uniform",highlight=null}){
+function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default",spheres=false,linkStyle="straight",linkWidth="uniform",highlight=null,linkShare=1,backbone=0}){
   const sr=useRef(),linkSel=useRef(),nodeSel=useRef(),posRef=useRef(new Map());
   const moveRef=useRef(onMove),selRef=useRef(onSelect);
   moveRef.current=onMove;selRef.current=onSelect;
@@ -3430,25 +3442,42 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
     const lmax=network.links.reduce((a,l)=>Math.max(a,lv(l)),1e-9);
     const wS=d3.scaleSqrt().domain([0,lmax]).range([0.3,5]);
     const lw=l=>linkWidth==="uniform"?0.8:wS(lv(l));
+    // which links are drawn (0.9993): optionally only the k strongest per node (backbone), then the strongest share of those.
+    // Strength = association strength when the width shows it, otherwise the raw link weight.
+    const str=l=>linkWidth==="assoc"?lv(l):(l.w??1);
+    let cand=network.links;
+    if(backbone>0){const per=new Map();for(const l of network.links){for(const e of [l.source,l.target]){if(!per.has(e))per.set(e,[]);per.get(e).push(l);}}
+      const keepB=new Set();for(const arr of per.values()){arr.sort((a,b)=>str(b)-str(a));arr.slice(0,backbone).forEach(l=>keepB.add(l));}
+      cand=network.links.filter(l=>keepB.has(l));}
+    const nShow=Math.ceil(Math.max(0,Math.min(1,linkShare))*cand.length);
+    const vis=new Set([...cand].sort((a,b)=>str(b)-str(a)).slice(0,nShow));
     const byCluster=!colorOf;
     const inc=d=>!nb||(d.source===highlight||d.target===highlight);
     linkSel.current.attr("stroke",d=>{if(nb&&inc(d))return C.accent;const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?clusterColor(a):C.border;})
       .attr("stroke-width",d=>lw(d)*(nb&&inc(d)?1.4:1))
-      .attr("stroke-opacity",d=>{if(nb)return inc(d)?.85:.04;const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?.4:.3;});
-  },[network,w,h,clusters,scale,labelSize,sizeVal,colorOf,labelScale,labelHide,palKey,selected,spheres,linkWidth,highlight]);
+      .attr("stroke-opacity",d=>{if(nb)return inc(d)?.85:.04;const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?.4:.3;})
+      .attr("display",d=>vis.has(d)||(nb&&inc(d))?null:"none");
+  },[network,w,h,clusters,scale,labelSize,sizeVal,colorOf,labelScale,labelHide,palKey,selected,spheres,linkWidth,highlight,linkShare,backbone]);
 
   useEffect(()=>{
     if(!sr.current||!nodeSel.current||!linkSel.current)return;
     const P=new Map(pos.map(n=>[n.id,n]));
     posRef.current=P;
     const X=x=>w/2+x*sc,Y=y=>h/2+y*sc;
+    // bundling by cluster (0.9993; hierarchical edge bundling after Holten 2006, with the clusters as hierarchy):
+    // a link is drawn as a B-spline through the centres of its nodes' clusters
+    let cen=null,bundleLine=null;
+    if(linkStyle==="bundled"&&clusters){const acc=new Map();for(const n of pos){const c=clusters.get(n.id);if(c==null||c<0)continue;const a=acc.get(c)||[0,0,0];a[0]+=n.x;a[1]+=n.y;a[2]++;acc.set(c,a);}
+      cen=new Map([...acc].map(([c,a])=>[c,[a[0]/a[2],a[1]/a[2]]]));bundleLine=d3.line().curve(d3.curveBundle.beta(0.85));}
     // straight lines or arcs (0.9992): an arc bends to the same side seen from the source, by 20 % of its length
     linkSel.current.attr("d",d=>{const a=P.get(d.source),b=P.get(d.target);const x1=X(a.x),y1=Y(a.y),x2=X(b.x),y2=Y(b.y);
-      if(linkStyle!=="curved")return `M${x1},${y1}L${x2},${y2}`;
+      if(linkStyle==="bundled"&&cen){const ca=cen.get(clusters&&clusters.get(d.source)),cb=cen.get(clusters&&clusters.get(d.target));
+        if(ca&&cb){const pts=ca===cb?[[x1,y1],[X(ca[0]),Y(ca[1])],[x2,y2]]:[[x1,y1],[X(ca[0]),Y(ca[1])],[X(cb[0]),Y(cb[1])],[x2,y2]];return bundleLine(pts);}}
+      if(linkStyle!=="curved"&&linkStyle!=="bundled")return `M${x1},${y1}L${x2},${y2}`;
       const mx=(x1+x2)/2,my=(y1+y2)/2,dx=x2-x1,dy=y2-y1;const cx=mx-dy*0.2,cy=my+dx*0.2;return `M${x1},${y1}Q${cx},${cy} ${x2},${y2}`;});
     nodeSel.current.attr("transform",d=>{const p=P.get(d.id);return `translate(${X(p.x)},${Y(p.y)})`;})
       .select("circle.nd").attr("stroke",d=>d.id===selected?C.accent:(spheres?"none":C.bg)).attr("stroke-width",d=>d.id===selected?3:1.5);
-  },[pos,selected,w,h,sc,spheres,linkStyle]);
+  },[pos,selected,w,h,sc,spheres,linkStyle,clusters]);
 
   return <svg ref={sr} width={w} height={h} style={{display:"block",maxWidth:"100%"}}/>;
 }
@@ -4108,7 +4137,7 @@ function IndicatorsPanel({D}){
 
 /* Pop-up for a clicked node (0.9992): the reference with a DOI link for documents, the records behind other nodes,
    and highlighting of the node's links */
-function NodePopup({node,records,highlighted,onHighlight,onOpen,onClose,unit,nNb}){
+function NodePopup({node,records,highlighted,onHighlight,onOpen,onClose,unit,nNb,onReport}){
   const info=node.info||{};const r=info.recIdx!=null?records[info.recIdx]:null;
   const doiOf=d=>String(d||"").replace(/^https?:\/\/(dx\.)?doi\.org\//i,"").trim();
   const doi=doiOf(r?r.di:info.ref&&info.ref.doi);
@@ -4130,8 +4159,62 @@ function NodePopup({node,records,highlighted,onHighlight,onOpen,onClose,unit,nNb
       {r&&<button onClick={()=>onOpen({idx:info.recIdx})} style={{...small,color:C.textBright}}>Open record</button>}
       {!r&&n>0&&<button onClick={()=>onOpen({set:{title:`${node.id} · ${cit?"citing records":"records"} · ${n}`,indices:info.docIdx}})} style={{...small,color:C.textBright}}>{cit?"Citing records":"Records"} ({n})</button>}
       <button onClick={onHighlight} style={{...small,color:highlighted?C.bg:C.accent,background:highlighted?C.accent:"transparent"}} title="Show only this node's links and neighbours">{highlighted?"✓ ":""}Highlight links ({nNb})</button>
+      {highlighted&&onReport&&<button onClick={onReport} style={{...small,color:C.textBright}} title="An HTML report with the picture of the highlighted network, the references of all its nodes and statistics">⬇ Report</button>}
     </div>
   </div>;
+}
+/* Report of a highlighted node and its neighbours (0.9993): one self-contained HTML file with the picture,
+   the references of every node (LCS, GCS, DOI), the link weights and statistics of the data set and the map */
+function downloadNodeReport({node,net,records,hc,svg,analysis,unit,minDocs,minCites,maxNodes,layout,clusters,linkWidth}){
+  const esc=x=>String(x??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const lcsOf=new Map((hc&&hc.papers||[]).map(p=>[p.idx,p.lcs||0]));
+  const id=node.id,links=net.links.filter(l=>l.source===id||l.target===id);
+  const wOf=new Map(links.map(l=>[l.source===id?l.target:l.source,l.w??1]));
+  const members=[node,...net.nodes.filter(n=>wOf.has(n.id)).sort((a,b)=>(wOf.get(b.id)||0)-(wOf.get(a.id)||0))];
+  const doiOf=d=>String(d||"").replace(/^https?:\/\/(dx\.)?doi\.org\//i,"").trim();
+  const refHtml=(r,i)=>{const d=doiOf(r.di);const au=(r.au||[]);
+    return`${esc(au.slice(0,6).join("; "))}${au.length>6?" et al.":""} (${esc(r.py||"n.d.")}). ${esc(r.ti)}. <i>${esc(r.so)}</i>${r.vl?", "+esc(r.vl):""}${r.is?"("+esc(r.is)+")":""}${r.bp?", "+esc(r.bp)+(r.ep?"–"+esc(r.ep):""):""}.${d?` <a href="https://doi.org/${esc(d)}">https://doi.org/${esc(d)}</a>`:""}
+      <span class="m">LCS ${lcsOf.get(i)??0} · GCS ${r.tc??0}</span>`;};
+  const nodeBlock=(n,k)=>{const info=n.info||{};const r=info.recIdx!=null?records[info.recIdx]:null;const cl=clusters&&clusters.byId?clusters.byId.get(n.id):null;
+    const head=`<h3>${k===0?"Selected node":"Neighbour "+k}: ${esc(n.id)}</h3><div class="m">${k?`Link weight with the selected node: ${wOf.get(n.id)}`:`${links.length} links`}${cl!=null&&cl>=0?` · cluster ${cl+1}`:""}</div>`;
+    if(r)return head+`<p>${refHtml(r,info.recIdx)}</p>`;
+    if(info.ref){const d=doiOf(info.ref.doi);return head+`<p>${esc(info.ref.display)}${d?` <a href="https://doi.org/${esc(d)}">https://doi.org/${esc(d)}</a>`:""}<br><span class="m">Cited reference, not in the collection · cited by ${(info.docIdx||[]).length} records in the collection</span></p>`;}
+    const idx=(info.docIdx||[]).filter(i=>records[i]).sort((a,b)=>(records[b].tc||0)-(records[a].tc||0));
+    return head+`<div class="m">${analysis==="cocitation"?"Cited by":"Records:"} ${idx.length}${analysis==="cocitation"?" records":""} · ${info.cites||0} citations${idx.length>10?" · the 10 most cited are listed":""}</div><ol>${idx.slice(0,10).map(i=>`<li>${refHtml(records[i],i)}</li>`).join("")}</ol>`;};
+  // picture: a copy of the map with only the highlighted nodes and links, cropped to them
+  let pic="";
+  if(svg){const cl=svg.cloneNode(true);const g=cl.querySelector("g");if(g)g.removeAttribute("transform");
+    cl.querySelectorAll("g[opacity='0.12']").forEach(e=>e.remove());
+    cl.querySelectorAll("path").forEach(e=>{if(e.getAttribute("display")==="none"||+e.getAttribute("stroke-opacity")<0.05)e.remove();});
+    cl.querySelectorAll("text").forEach(t=>{if(/scroll to zoom/.test(t.textContent))t.remove();});
+    const xs=[],ys=[];cl.querySelectorAll("g[transform^='translate']").forEach(e=>{const m=/translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(e.getAttribute("transform"));if(m){xs.push(+m[1]);ys.push(+m[2]);}});
+    if(xs.length){const pad=60,x0=Math.min(...xs)-pad,x1=Math.max(...xs)+pad,y0=Math.min(...ys)-pad,y1=Math.max(...ys)+pad;
+      cl.setAttribute("viewBox",`${x0} ${y0} ${x1-x0} ${y1-y0}`);cl.setAttribute("width","100%");cl.removeAttribute("height");cl.setAttribute("style",`background:${C.bg};border-radius:8px;max-height:640px`);}
+    pic=new XMLSerializer().serializeToString(cl);}
+  const ys=records.map(r=>+r.py).filter(y=>y>1000);const nSrc=new Set(records.map(r=>r.so).filter(Boolean)).size;
+  const nCl=clusters&&clusters.clusters?clusters.clusters.length:0;
+  const A={coupling:"Bibliographic coupling",cocitation:"Co-citation",coauthorship:"Co-authorship",keywords:"Keyword co-occurrence"}[analysis]||analysis;
+  const totW=links.reduce((a,l)=>a+(l.w??1),0);
+  const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BiblioScope report: ${esc(id)}</title>
+<style>body{font-family:Georgia,serif;max-width:900px;margin:32px auto;padding:0 20px;color:#1d1d1f;line-height:1.5}h1{font-size:22px}h2{font-size:17px;margin-top:28px;border-bottom:1px solid #ddd;padding-bottom:4px}h3{font-size:14px;margin:18px 0 2px}.m{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#666}table{border-collapse:collapse;font-size:13px}td{padding:3px 14px 3px 0;vertical-align:top}ol{padding-left:22px}li{margin:4px 0}a{color:#1f5fb4}@media print{h2{break-after:avoid}}</style></head><body>
+<h1>Network around “${esc(id)}”</h1>
+<div class="m">BiblioScope ${esc(BS_VERSION)} · ${new Date().toLocaleDateString("sv-SE")}</div>
+${pic?`<h2>Map</h2>${pic}<div class="m">The highlighted node, its ${members.length-1} neighbours and their links to it, cut out of the map as shown.</div>`:""}
+<h2>Data set and map</h2><table>
+<tr><td>Records in the collection</td><td>${records.length.toLocaleString("en")}</td></tr>
+<tr><td>Publication years</td><td>${ys.length?Math.min(...ys)+"–"+Math.max(...ys):"–"}</td></tr>
+<tr><td>Sources (journals etc.)</td><td>${nSrc.toLocaleString("en")}</td></tr>
+<tr><td>Analysis · unit</td><td>${esc(A)} · ${esc(NET_UNITS[unit]||unit)}</td></tr>
+<tr><td>Thresholds</td><td>min. documents ${minDocs} · min. citations ${minCites} · max. nodes ${maxNodes}</td></tr>
+<tr><td>Map</td><td>${net.nodes.length} nodes · ${net.links.length} links · ${nCl} clusters · layout ${esc({fa2:"ForceAtlas2",vos:"VOS-inspired",stress:"Stress majorization",d3:"Force (classic)"}[layout]||layout)}</td></tr>
+<tr><td>Selected node</td><td>${links.length} links (${((links.length/Math.max(1,net.nodes.length-1))*100).toFixed(1)} % of the other nodes) · total link weight ${totW}</td></tr>
+</table>
+<div class="m">LCS = local citation score (citations from records in the collection); GCS = global citation score (citations in the database). Link weight = ${analysis==="coupling"?"shared references":analysis==="cocitation"?"number of records citing both":analysis==="keywords"?"number of records with both keywords":"number of shared records"}.</div>
+<h2>Nodes and references</h2>
+${members.map(nodeBlock).join("\n")}
+</body></html>`;
+  const blob=new Blob([html],{type:"text/html;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download=`biblioscope_${String(id).replace(/[^\w.-]+/g,"_").slice(0,60)}_network.html`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
 }
 const COLOR_BY_HELP=(k,analysis,unit)=>k==="yMed"?(analysis==="cocitation"?"Median publication year of the records that cite the node.":"Median publication year of the records behind the node.")
   :k==="yMean"?(analysis==="cocitation"?"Mean publication year of the citing records (as VOSviewer's average publication year).":"Mean publication year of the records behind the node (as VOSviewer's average publication year).")
@@ -4167,6 +4250,8 @@ function NetworkPanel({records,hc}){
   const[spheres,setSpheres]=useTabState("NetworkPanel.spheres",false);   // draw nodes as shaded spheres
   const[linkStyle,setLinkStyle]=useTabState("NetworkPanel.linkStyle","straight");   // straight | curved
   const[linkWidth,setLinkWidth]=useTabState("NetworkPanel.linkWidth","count");      // uniform | count | assoc
+  const[linkShare,setLinkShare]=useTabState("NetworkPanel.linkShare",1);  // share of the links drawn (strongest first)
+  const[backbone,setBackbone]=useTabState("NetworkPanel.backbone",0);     // 0 = off, k = the k strongest links per node
   const[hl,setHl]=useState(null);           // node whose neighbours are highlighted
   const[nodeRecView,setNodeRecView]=useState(null); // cluster | yMed | yMean | yOwn | metric:<k>
   const[catPal,setCatPal]=useTabState("global.catPal","default");
@@ -4284,9 +4369,10 @@ function NetworkPanel({records,hc}){
       <div ref={wr} style={{width:"100%",position:"relative"}}>
         {nodeRecView&&<RecordOverlay view={nodeRecView} setView={setNodeRecView} records={records} hc={hc}/>}
         {sel&&layout!=="d3"&&(()=>{const n=net.nodes.find(x=>x.id===sel);return n?<NodePopup node={n} records={records} highlighted={hl===sel} onHighlight={()=>setHl(h=>h===sel?null:sel)}
-          onOpen={v=>setNodeRecView(v)} onClose={()=>{setSel(null);setHl(null);}} unit={effUnit} nNb={net.links.filter(l=>l.source===sel||l.target===sel).length}/>:null;})()}
+          onOpen={v=>setNodeRecView(v)} onClose={()=>{setSel(null);setHl(null);}} unit={effUnit} nNb={net.links.filter(l=>l.source===sel||l.target===sel).length}
+          onReport={()=>downloadNodeReport({node:n,net,records,hc,svg:wr.current&&wr.current.querySelector("svg"),analysis,unit:effUnit,minDocs,minCites,maxNodes,layout,clusters:clus,linkWidth})}/>:null;})()}
         {net.nodes.length
-          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal} colorOf={colorScale?colorScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres} linkStyle={linkStyle} linkWidth={linkWidth} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}/>)
+          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal} colorOf={colorScale?colorScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres} linkStyle={linkStyle} linkWidth={linkWidth} linkShare={linkShare} backbone={backbone} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}/>)
           :<div style={{color:C.textDim,padding:20}}>No nodes meet the thresholds.</div>}
       </div>
       {colorScale&&<div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:10.5,color:C.textDim}}>
@@ -4331,7 +4417,10 @@ function NetworkPanel({records,hc}){
           :field("Colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}
         {effColor==="cluster"&&!(CAT_PALETTES[catPal]||{}).cycle&&clus.clusters.length>(CAT_PALETTES[catPal]||{c:[]}).c.length&&<div style={{fontSize:10,color:C.textDim}}>{clus.clusters.length} clusters, {(CAT_PALETTES[catPal]).c.length} colours: the smallest clusters are grey. Raise <i>Min. size</i> or lower the resolution.</div>}
         <div style={grpT}>Links</div>
-        {field("Link shape",<select value={linkStyle} onChange={e=>setLinkStyle(e.target.value)} style={selStyle}><option value="straight">Straight</option><option value="curved">Curved (arcs)</option></select>)}
+        {field("Link shape",<select value={linkStyle} onChange={e=>setLinkStyle(e.target.value)} style={selStyle}><option value="straight">Straight</option><option value="curved">Curved (arcs)</option><option value="bundled">Bundled by cluster</option></select>)}
+        {linkStyle==="bundled"&&<div style={{fontSize:10,color:C.textDim,marginTop:-6}}>Each link is drawn through the centres of its nodes' clusters, so links between the same clusters run together (hierarchical edge bundling, Holten 2006).</div>}
+        {field("Strongest links per node",<select value={backbone} onChange={e=>setBackbone(+e.target.value)} style={selStyle} title="Keep a link only if it is among the k strongest links of at least one of its nodes"><option value={0}>All</option>{[1,2,3,5,10].map(k=><option key={k} value={k}>{k}</option>)}</select>)}
+        {field(`Links shown ${Math.round(linkShare*100)} % (strongest first)`,<input type="range" min={0} max={1} step={0.01} value={linkShare} onChange={e=>setLinkShare(+e.target.value)} style={{width:"100%",accentColor:C.accent}}/>)}
         {field("Link width by",<select value={linkWidth} onChange={e=>setLinkWidth(e.target.value)} style={selStyle} title="Width on a square-root scale from the thinnest to the strongest link shown">
           <option value="count">{analysis==="coupling"?"Shared references (link count)":analysis==="cocitation"?"Co-citations (link count)":analysis==="keywords"?"Co-occurrences (link count)":"Shared records (link count)"}</option>
           <option value="assoc">Association strength (relative)</option><option value="uniform">Uniform</option></select>)}
@@ -4521,7 +4610,7 @@ function Dashboard({records,D,fileCount,fileLog,onReset,tab,setTab,focus,onFocus
     <div style={{background:C.bg,color:C.text,minHeight:"100vh",fontFamily:"system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>
       <div style={{padding:"32px 36px 20px",borderBottom:`1px solid ${C.border}`,background:`linear-gradient(180deg,${C.cardHover} 0%,${C.bg} 100%)`}}>
         <div style={{display:"flex",alignItems:"baseline",gap:16,flexWrap:"wrap"}}>
-          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9992</span></h1>
+          <h1 style={{fontSize:32,fontWeight:900,margin:0,fontFamily:"Georgia,'Times New Roman',serif",color:C.textBright}}>Biblio<span style={{color:C.accent}}>Scope</span><span style={{fontSize:11,fontWeight:400,fontFamily:mono,color:C.textDim,marginLeft:10,letterSpacing:1}}>v0.9993</span></h1>
           <span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>{recordCount.toLocaleString()} records · {fileCount} file{fileCount>1?"s":""} · {D.summary.yearRange}</span>
           <SourceBadges srcCounts={D.srcCounts} onClick={s=>openSet(`Records from ${SRC_LABELS[s]||s}`,D.records.map((r,i)=>srcsOf(r).includes(s)?i:-1).filter(i=>i>=0))}/>
           <span style={{marginLeft:"auto",fontSize:10,fontFamily:mono,color:saveState==="error"?C.rose:C.textDim}} title="The collection, including your additions, edits and removals, is kept in this browser">

@@ -1,8 +1,8 @@
-# BiblioScope 0.9992 – teknisk dokumentation
+# BiblioScope 0.9993 – teknisk dokumentation
 
 Datum: 2026-12-24. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.9992 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.9993 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -293,6 +293,18 @@ Funktionerna ligger i `App.jsx` (avsnittet *SOCIAL NETWORK ANALYSIS METRICS*) oc
 **Etiketter.** *Hide labels of smallest* rangordnar noderna efter radie, sedan antal visade länkar, sedan namn, och döljer den minsta andelen. Tidigare jämfördes med en radiegräns, vilket inte dolde något när alla noder var lika stora (t.ex. koppling på artikelnivå).
 
 **Test (0.9992).** Regressionsskriptet gav identisk utdata med 0.9991. Koppling på artikelnivå, 50 %: 71 av 143 etiketter dolda (tidigare 0). Nodruta för en artikel med DOI-länk (https://doi.org/10.1016/j.wpi.2024.102279) och *Open record*; för en co-citerad författare *Citing records (171)*. *Highlight links*: 140 noder nedtonade, 2 länkar framhävda. Länkbredd: 22 olika bredder efter antal, 158 efter association strength, 1 vid lika bredd. Bågar: 1 500 av 1 500 länkar.
+
+## 6q. Länkfilter, buntning, avsmalnande pilar och nodrapport (0.9993)
+
+**Länkurval.** `StaticNetwork` får `backbone` (0 = alla) och `linkShare` (0,01–1). Styrka = association strength om `linkWidth==="assoc"`, annars råvikt `w`. Backbone: för varje nod sorteras dess visade länkar efter styrka och de `backbone` starkaste markeras; en länk behålls om den är markerad från någon av sina två noder. Därefter sorteras de kvarvarande länkarna efter styrka och de första ⌈`linkShare`·n⌉ behålls. Övriga länkar får `display:none` utom när de ansluter till den markerade noden. Layout, kluster och nätverksmått påverkas inte.
+
+**Buntning.** *Bundled by cluster*: klustercentroider beräknas ur nodernas aktuella positioner; varje länk ritas med `d3.curveBundle.beta(0.85)` genom [källa, centroid(kluster_källa), centroid(kluster_mål), mål]. Länkar inom samma kluster går via klustrets centroid. Varianten är en förenklad hierarkisk kantbuntning (Holten 2006) med en hierarkinivå (klustren). Holten, D. (2006). Hierarchical edge bundles: Visualization of adjacency relations in hierarchical data. *IEEE Transactions on Visualization and Computer Graphics*, 12(5), 741–748.
+
+**Historiograph.** `PaperHistoriograph` får `edgeStyle`: `arrows` (markör vid den citerade), `plain` eller `tapered`. Avsmalnande länkar ritas som fylld polygon längs den kvadratiska kurvan (`taperedQuadPath`), bredd w0 vid den citerande och w1 vid den citerade publikationen. Valet sparas per flik (`HistCitePanel.edgeStyle`).
+
+**Nodrapport.** `downloadNodeReport` skapar en fristående HTML-fil `biblioscope_<id>_network.html`. Bilden är en klon av kartans SVG där nedtonade och dolda element tagits bort och viewBox beskurits till de återstående noderna. Tabellen över dataset och karta tar poster, år, källor, analys och enhet, gränsvärden, kartans noder, länkar, kluster och layout samt den valda nodens antal länkar och summerade länkvikt. Noderna listas med den valda först och grannarna efter länkvikt. Dokument: referens med DOI, LCS (`hc.papers`) och GCS (postens citeringar i databasen). Citerade referenser utanför samlingen: visningstext och DOI. Övriga enheter: antal poster och de tio mest citerade posterna.
+
+**Test (0.9993).** Regressionsskriptet gav samma utdata som 0.9992 utom den nya väljaren *Links* i Historiograph; en rad i slutet av Historiograph-dumpen kortades därför att dumpen kapas vid 3 000 tecken. WoS-filen (369 poster), koppling på artikelnivå (1 500 länkar): *Links shown* 20 % → 300 synliga; *Strongest links per node* 2 → 183; *Bundled by cluster* → 1 500 buntade länkar. Historiograph: *Tapered* 32 fyllda länkar och inga pilar, *Plain lines* inga pilar. Rapport för Linnenluecke 2020 (6 grannar): bild med 7 noder, 7 referenser med LCS och GCS, 7 DOI-länkar. Inga JavaScript-fel.
 
 ## 6b. Klustring (0.8)
 

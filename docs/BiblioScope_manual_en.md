@@ -1,4 +1,4 @@
-# BiblioScope 0.9994 – Student Manual
+# BiblioScope 0.9995 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -226,14 +226,31 @@ The historiograph (after Garfield's HistCite) shows the publications in the coll
 
 Choose which publications to show (*Top GCS*, *Top LCS*, *Top Linked*, *Top PageRank*, *Top Authority*, *Top SPC* or *Main path*, see 6.1–6.3) and the number of publications (*Top N*). Click a publication to open its DOI or database record. A publication with high LCS but modest GCS is central to *your* topic even if it is not widely cited elsewhere.
 
-**Citation flows between authors, journals, countries and institutions.** Under *View* you can also show how citations flow between *Authors*, *Journals*, *Countries*, *Institutions* and *Institutions with Subdivision* (department). Each node is a unit, and each arrow shows how many records of one unit cite records of another. Citations within the same unit are not drawn. *Top N* sets how many units are shown. Institutions are read from the address field in the same way as in *Networks*.
+**Citation flows between authors, journals, countries and institutions.** Under *View* you can also show how citations flow between *Authors*, *Journals*, *Countries*, *Institutions* and *Institutions with Subdivision* (department). Each node is a unit, and each arrow shows how many records of one unit cite records of another. Citations within the same unit are not drawn. Institutions are read from the address field in the same way as in *Networks*.
+
+**Choosing and drawing the units (0.9995).** The row *Select* decides which units are shown; *N* sets how many (5–100):
+
+- *Top Records* (default; most records in the collection), *Top LCS* and *Top GCS* (the sum of the records' local or global citations), *Top Linked* (LCS + LCR).
+- *Top Cited in flow*: most citations received from other units, counted in the flow between all units (not only those shown).
+- *Top PageRank*: largest PageRank in the flow between all units.
+- *Main path*: the units of the records on the main path (section 6.1), and only the main-path citations between them. *Search* chooses global, local forward or key-route search as for records.
+
+The row *Display* changes the drawing:
+
+- **Layout**: *Force* (as before) or *By year*: each unit is placed at the median publication year of its records, earliest at the top, like the historiograph of records.
+- **Node size**: records, LCS, GCS or PageRank (in the flow shown).
+- **Colour**: distinct colours (as before), *Clusters* (the flow shown, treated as undirected, clustered as in *Networks*) or *Median year* (Viridis or the scale chosen in *Networks*).
+- **Links**: *Arrows*, *Tapered* (wide at the citing unit, narrow at the cited) or *Plain lines*; **Shape**: straight or curved.
+- **Min. citations per arrow**: hides arrows that carry fewer citations; the units stay.
+
+Hover a node for its records, LCS, GCS, median year and PageRank. The metrics table also has LCS, GCS and median year.
 
 - **Click a node** to list, below the network, every citation behind it: *Cited by (incoming)* shows citations to the unit, *Citing (outgoing)* citations from it. Rows marked *within* are citations between two records of the same unit.
 - *⬇ CSV* above the table saves the citations as a file, with author, year, title, source and DOI of the citing and the cited record.
 - **Click an arrow** to list the citations from one unit to the other.
 - Each row shows the units on both sides, the **citing record** and the **cited record**, each with its LCS, GCS, LCR and CR and a ↗ link to the DOI or database record. Click a title to open the full record on top of the page (references, LCS and so on); close it with *✕ Close* or Esc, and the network and table are as you left them. Click the background of the network to clear the selection.
 - When two units cite each other, the two arrows are drawn side by side so that each can be clicked.
-- Below the network, a **metrics table** lists for each unit its records, citations received and given (the sum of the arrow values), in- and out-degree (how many other units cite it / it cites) and PageRank along the citation flow. Click a row to select the unit.
+- Below the network, a **metrics table** lists for each unit its records, citations received and given (the sum of the arrow values), in- and out-degree (how many other units cite it / it cites), PageRank along the citation flow, the sum of LCS and GCS and the median publication year. Click a row to select the unit.
 
 ### 6.1 Main path analysis
 
@@ -394,6 +411,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9994) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9995) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

@@ -1,5 +1,18 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.9995 (2026-12-24)
+
+**Historiograph: Authors, Journals, Countries, Institutions**
+- *Select*: Top Records, Top LCS, Top GCS, Top Linked, Top Cited in flow, Top PageRank eller Main path; N upp till 100.
+- *Display*: layout Force eller By year (medianår), nodstorlek (poster, LCS, GCS, PageRank), färg (skilda färger, kluster, medianår), länkar (pilar, avsmalnande, enkla linjer), form (raka, böjda) och minsta antal citeringar per pil.
+- Måttabellen har LCS, GCS och medianår.
+
+**Networks**
+- Rättat: i fullskärm syntes bara halva hjälptexten under kartan.
+
+**Att göra**
+- [ ] Citeringsflöden: välja klusterupplösning; exportera flödet som bild och CSV.
+
 ## Version 0.9994 (2026-12-24)
 
 **Networks**

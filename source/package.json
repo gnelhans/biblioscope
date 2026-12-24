@@ -1,7 +1,7 @@
 {
   "name": "biblioscope",
   "private": true,
-  "version": "0.9.994",
+  "version": "0.9.995",
   "type": "module",
   "scripts": {
     "dev": "vite",

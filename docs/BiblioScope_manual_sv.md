@@ -1,4 +1,4 @@
-# BiblioScope 0.9994 – Instruktionsbok för studenter
+# BiblioScope 0.9995 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -227,14 +227,31 @@ Historiografen (efter Garfields HistCite) visar publikationerna i samlingen län
 
 Välj *Top LCS*, *Top GCS* eller *Top Linked* och antal publikationer (*Top N*). Klicka på en publikation för att öppna dess DOI eller databaspost. En publikation med högt LCS men måttligt GCS är central för *ditt* ämne även om den inte citeras mycket i övrigt.
 
-**Citeringsflöden mellan författare, tidskrifter, länder och institutioner.** Under *View* kan du också visa hur citeringar flödar mellan *Authors*, *Journals*, *Countries*, *Institutions* och *Institutions with Subdivision* (med avdelning). Varje nod är en enhet, och varje pil visar hur många poster från en enhet som citerar poster från en annan. Citeringar inom samma enhet ritas inte. *Top N* anger hur många enheter som visas. Institutioner läses ur adressfältet på samma sätt som i *Networks*.
+**Citeringsflöden mellan författare, tidskrifter, länder och institutioner.** Under *View* kan du också visa hur citeringar flödar mellan *Authors*, *Journals*, *Countries*, *Institutions* och *Institutions with Subdivision* (med avdelning). Varje nod är en enhet, och varje pil visar hur många poster från en enhet som citerar poster från en annan. Citeringar inom samma enhet ritas inte. Institutioner läses ur adressfältet på samma sätt som i *Networks*.
+
+**Välja och rita enheterna (0.9995).** Raden *Select* avgör vilka enheter som visas; *N* anger hur många (5–100):
+
+- *Top Records* (standard; flest poster i samlingen), *Top LCS* och *Top GCS* (summan av posternas lokala eller globala citeringar), *Top Linked* (LCS + LCR).
+- *Top Cited in flow*: flest mottagna citeringar från andra enheter, räknat i flödet mellan alla enheter (inte bara de som visas).
+- *Top PageRank*: högst PageRank i flödet mellan alla enheter.
+- *Main path*: enheterna bakom posterna på huvudstigen (avsnitt 6.1) och bara huvudstigens citeringar mellan dem. *Search* väljer global, lokal framåt eller key-route-sökning som för poster.
+
+Raden *Display* ändrar ritningen:
+
+- **Layout**: *Force* (som tidigare) eller *By year*: varje enhet placeras vid medianåret för sina poster, tidigast överst, som i historiografen för poster.
+- **Node size** (nodstorlek): poster, LCS, GCS eller PageRank (i det visade flödet).
+- **Colour** (färg): skilda färger (som tidigare), *Clusters* (det visade flödet, behandlat som oriktat, klustrat som i *Networks*) eller *Median year* (medianår; Viridis eller den skala som valts i *Networks*).
+- **Links** (länkar): *Arrows* (pilar), *Tapered* (avsmalnande: bred vid den citerande enheten, smal vid den citerade) eller *Plain lines*; **Shape** (form): raka eller böjda.
+- **Min. citations per arrow** (minsta antal citeringar per pil): döljer pilar med färre citeringar; enheterna står kvar.
+
+Håll muspekaren över en nod för att se poster, LCS, GCS, medianår och PageRank. Måttabellen har också LCS, GCS och medianår.
 
 - **Klicka på en nod** för att under nätverket få en lista över alla citeringar bakom den: *Cited by (incoming)* visar citeringar till enheten, *Citing (outgoing)* citeringar från den. Rader markerade *within* är citeringar mellan två poster från samma enhet.
 - Med *⬇ CSV* ovanför tabellen sparas citeringarna som en fil, med författare, år, titel, källa och DOI för citerande och citerad post.
 - **Klicka på en pil** för att lista citeringarna från den ena enheten till den andra.
 - Varje rad visar enheterna på båda sidor, den **citerande posten** och den **citerade posten**, var och en med LCS, GCS, LCR och CR och en ↗-länk till DOI eller databaspost. Klicka på en titel för att öppna hela posten ovanpå sidan (referenser, LCS med mera); stäng med *✕ Close* eller Esc, så ligger nätverket och tabellen kvar som du lämnade dem. Klicka på nätverkets bakgrund för att rensa urvalet.
 - När två enheter citerar varandra ritas de två pilarna bredvid varandra, så att båda går att klicka på.
-- Under nätverket finns en **måttabell** med varje enhets poster, mottagna och givna citeringar (summan av pilarnas värden), in- och utgrad (hur många andra enheter som citerar den / som den citerar) och PageRank längs citeringsflödet. Klicka på en rad för att välja enheten.
+- Under nätverket finns en **måttabell** med varje enhets poster, mottagna och givna citeringar (summan av pilarnas värden), in- och utgrad (hur många andra enheter som citerar den / som den citerar), PageRank längs citeringsflödet, summan av LCS och GCS samt medianår. Klicka på en rad för att välja enheten.
 
 ### 6.1 Huvudvägsanalys (Main path)
 
@@ -395,6 +412,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9994) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9995) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

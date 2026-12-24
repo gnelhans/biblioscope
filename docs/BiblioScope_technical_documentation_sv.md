@@ -1,8 +1,8 @@
-# BiblioScope 0.9994 – teknisk dokumentation
+# BiblioScope 0.9995 – teknisk dokumentation
 
 Datum: 2026-12-24. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.9994 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.9995 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -321,6 +321,16 @@ Funktionerna ligger i `App.jsx` (avsnittet *SOCIAL NETWORK ANALYSIS METRICS*) oc
 **Test (0.9994).** Regressionsskriptet gav samma utdata som 0.9993 (kartan oförändrad efter att länkfiltret flyttats till `filterLinks`). WoS-filen, co-citering av författare (150 noder, 2 911 länkar): matris på nodnivå, verktygstips (nodpar, länkvikt, association strength), klick öppnar nodrutan, ingen *Report*-knapp i matrisvyn. Klusternivå: 6 × 6, verktygstips "102 links · total weight 117 · association strength 0.42" för kluster 2 × 3; CSV 7 rader (rubrik + 6). *Fit to window* av: canvas 1 942 px bred med etiketter. Nyckelord, 400 noder och 4 614 länkar: omsortering ca 0,3 s. Inga JavaScript-fel.
 
 Ghoniem, M., Fekete, J.-D., & Castagliola, P. (2004). A comparison of the readability of graphs using node-link and matrix-based representations. *IEEE Symposium on Information Visualization*, 17–24.
+
+## 6s. Citeringsflöden mellan enheter: urval och ritning (0.9995)
+
+**Urval.** `buildAggregateFlow(papers, edges, getEntities, topN, {rankBy, mainArcs})`. Per enhet: antal poster, summan av LCS, GCS och LCR samt medianår för posterna. `rankBy`: `records`, `lcs`, `gcs`, `linkage` (LCS + LCR) räknas direkt ur dessa; `flowin` och `pagerank` räknas med `computeFlowMetrics` på flödet mellan alla enheter (viktad ingrad respektive viktad PageRank, dämpning 0,85); `mainpath` använder bara citeringar på huvudstigen (`mp.arcs`, samma sökning som för poster, beräknad på hela samlingen), behåller enheter med minst en post på huvudstigen och rangordnar efter antalet sådana poster. Lika värden ordnas efter antal poster och sedan namn. Pilarna räknas därefter mellan de N valda enheterna, som tidigare (en citering mellan poster med flera enheter räknas en gång per par; citeringar inom en enhet räknas inte).
+
+**Ritning.** `FlowNetwork` får `layout` (`force` | `year`), `sizeBy` (`count` | `lcs` | `gcs` | `pagerank`), `colorBy` (`palette` | `cluster` | `year`), `edgeStyle` (`arrows` | `tapered` | `plain`), `linkShape` (`straight` | `curved`) och `minFlow`. *By year*: `forceY` mot medianåret (styrka 1) och svag `forceX`; årslinjer till vänster; noder kan bara dras i sidled. *Force*: som tidigare, med svag dragning mot mitten (x 0,06, y 0,08) så att noder utan synliga pilar stannar i bild. Länkar ritas som kvadratiska kurvor till målnodens kant; böjda med kontrollpunkt 18 % av längden vinkelrätt; raka pilar åt båda håll förskjuts 6 px. Avsmalnande länkar som fylld polygon (`taperedQuadPath`). Kluster: `clusterNetwork` på det visade flödet med summerade vikter åt båda håll (upplösning 1). PageRank för nodstorlek och verktygstips räknas på det visade flödet, som i måttabellen.
+
+**Fullskärm i Networks.** Kartans höjd i fullskärm är nu fönsterhöjden − 275 px (matris: − 340 px), så att hjälptexten under kartan syns; tidigare − 200 px, och mushjulet över kartan zoomar i stället för att rulla sidan.
+
+**Test (0.9995).** Regressionsskriptet gav samma utdata som 0.9994. WoS + Scopus + OpenAlex (568 poster): alla sju urval i *Authors*, *Journals*, *Countries* och *Institutions* gav nätverk utan fel, och urvalen skiljer sig (t.ex. tidskrifter: flest LCS *Journal of Informetrics*, huvudstigen 12 tidskrifter och 11 pilar; första noden skiljer sig mellan urvalen Records, LCS, GCS och PageRank). *By year*: korrelationen mellan nodens y-läge och medianår 0,991 (30 författare). Avsmalnande och böjda länkar: 104 av 104. Minst 2 citeringar per pil: 58 pilar. Fullskärm (1440 × 860): hjälptextens underkant 770 px (karta) respektive 782 px (matris). Inga JavaScript-fel.
 
 ## 6b. Klustring (0.8)
 

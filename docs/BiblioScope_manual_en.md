@@ -1,4 +1,4 @@
-# BiblioScope 0.9999 – Student Manual
+# BiblioScope 0.99991 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -132,9 +132,16 @@ Authors are matched on surname and first initial, without accents and punctuatio
 
 As in VOSviewer, thresholds decide which nodes are included:
 
-- **Min. documents** – the minimum number of publications behind a node (for co-citation: the number of citing publications).
-- **Min. citations** – the minimum number of citations (sum of database citations; for co-citation of publications: local citations).
-- **Max. nodes** – at most this many nodes are shown (10–500), the largest first.
+- **Min. documents** – the minimum number of publications in the collection behind a node.
+- **Min. citations** – the minimum number of citations: the sum of the records' citations in the database (Times Cited).
+- **Max. nodes** – at most this many nodes are shown (10–2000), the largest first. Above about 500 nodes the layouts take noticeably longer (Stress majorization: about 11 seconds for 2000 nodes; VOS-inspired longer).
+
+With **co-citation** the fields have other names, because the nodes are cited works, authors or sources rather than records:
+
+- **Min. citing records** – how many records in the collection cite the node, that is its number of citations *within the collection* (as VOSviewer's minimum number of citations of a cited reference, author or source).
+- **Min. GCS** (only for co-citation of documents) – the cited work's citations in the database (Times Cited). Only cited works that are themselves records in the collection have this number, so a value above 0 leaves out all other cited works. For co-citation of authors and sources there is no such count, and the field is hidden.
+
+Type a value and press Enter (or leave the field); the value is checked only then, so that for example 50 can be typed without the field jumping. The arrows change the value at once; Esc restores the previous value.
 
 The status line shows how many nodes pass the thresholds and how many nodes and links are shown. Start strict (for example *Min. documents* 3–5 for authors) and relax the thresholds gradually. Large networks are hard to read and slower to draw.
 
@@ -145,7 +152,7 @@ The status line shows how many nodes pass the thresholds and how many nodes and 
 | Layout | Character | Settings |
 |---|---|---|
 | **ForceAtlas2** | Force-based layout as in Gephi. Clear clusters. | *Attraction* (pulls linked nodes together), *Repulsion* (pushes all nodes apart), *Gravity* (pulls towards the center) |
-| **VOS-inspired** | Uses the same principle as VOSviewer. Recommended for comparisons with VOSviewer maps. | *Normalization* (association strength is VOSviewer's default), *Attraction* and *Repulsion*: exponents of the distance in the VOS quality function, not strengths. Hence whole numbers, and attraction must be greater than repulsion. VOSviewer uses 2 and 1 and gives −2 to 2 as typical values. Lower values spread the map more evenly; higher values give tighter groups. |
+| **VOS-inspired** | Uses the same principle as VOSviewer. Recommended for comparisons with VOSviewer maps. | *Normalization* (association strength is VOSviewer's default), *Attraction* and *Repulsion*: exponents of the distance in the VOS quality function, not strengths. Hence whole numbers, and attraction must be greater than repulsion. VOSviewer uses 2 and 1 and gives −2 to 2 as typical values; BiblioScope accepts whole numbers from −10 to 10 and shows a note outside −2 to 2 (the algorithm would accept fractions too, but whole numbers keep maps comparable with VOSviewer). Lower values spread the map more evenly; higher values give tighter groups. |
 | **Stress majorization** | Distances on screen follow the shortest paths in the network. Good overview of the overall structure. | *Use link strength* (strong links count as short paths), *Weight exponent α* (2 = accurate neighbourhoods, default; 0 = accurate overall shape), *Iterations* |
 | **Force (classic)** | The animated layout from earlier versions. | none |
 
@@ -176,7 +183,7 @@ At the top you choose which network is built (*Analysis*, *Unit*, thresholds). H
 - **Hide labels of smallest** (0–90 %): hides the labels of the smallest nodes. When the nodes are equally large, those with the fewest links are hidden first. A selected node and, with *Highlight links*, its neighbours keep their labels.
 - **Color by**: *Cluster* (default), publication year or a network metric.
   - *Median publication year*: the median year of the records behind the node. The median is not affected by a few very old or very new records, unlike the mean.
-  - *Mean publication year (VOSviewer)*: the mean, as VOSviewer's *average publication year*, for comparisons.
+  - *Mean publication year*: the mean, as VOSviewer's *average publication year*, for comparisons.
   - In co-citation the records behind a node are the *citing* records, so the year shows when the node is cited. For *Unit = Article* there is also *Publication year of the cited work*, the cited work's own year.
   - The colour scale runs from the 5th to the 95th percentile of the node values, so single extreme nodes do not set the scale. Grey node: no value.
 - **Cluster palette** and **Colour scale**: choose colours. *Okabe–Ito*, *Tol Bright* and *Tol Muted* (clusters) and *Viridis* and *Cividis* (years and metrics) can be told apart also with the most common forms of colour blindness. The colour-blind safe cluster palettes do not repeat colours: clusters beyond the palette's number of colours are grey. The cluster palette also applies in the *Historiograph*.
@@ -241,7 +248,7 @@ How to read it: a dense square block on the diagonal is a coherent cluster. Colo
 
 **Group A vs B.** *Color by: Group A vs B (comparison)* colours every node by how much more it belongs to one group than the other. *Compare by*: *Period* (a slider sets the last year of group A), *Database* (merged records count for every database they came from), *Country*, *Journal* or *Document type*, with *Group B* either another value or *All other records*. The colour is d = (pA − pB)/(pA + pB), where pA is the node's records in A divided by all records in A (likewise for B), so a small group is not drowned by a large one: purple = mostly A, light grey = equal, orange = mostly B (ColorBrewer PuOr, safe for colour blindness). Dark grey: no records in either group. The node box shows the counts. At document level every node is one record, so nodes are simply A or B; the comparison is most informative for authors, journals, cited works and keywords.
 
-**Time animation.** Below the map, tick *Time animation*. The layout stays fixed while the year changes: a node appears from the first year with a record behind it (in co-citation, the first citing record), and its size grows with its records up to the year (*Cumulative*) or within the last 1–10 years (*Window*). Links are shown between nodes that are visible. *▶ Play* steps through the years (*Slow*, *Normal*, *Fast*); drag the slider to go to a year. With *Node size by* set to a metric, sizes follow the metric and only the appearance follows time.
+**Time animation.** Below the map (and below the landscape, territories and matrix), tick *Time animation*. In the *Landscape* the surface grows with the nodes present, and the colour scale stays at the level of the final year, so early years look sparser; in *Territories* the cells are redrawn for the nodes present (the names use all years); in the *Matrix* the rows and their order stay fixed and only the links between nodes present are shown. The layout stays fixed while the year changes: a node appears from the first year with a record behind it (in co-citation, the first citing record), and its size grows with its records up to the year (*Cumulative*) or within the last 1–10 years (*Window*). Links are shown between nodes that are visible. *▶ Play* steps through the years (*Slow*, *Normal*, *Fast*); drag the slider to go to a year. With *Node size by* set to a metric, sizes follow the metric and only the appearance follows time.
 
 **Uncertainty.** *Run bootstrap* (panel group *Uncertainty*) asks how much the map would change with slightly different data. Each run draws every link weight from a Poisson distribution with the observed weight as mean, reclusters with the same settings and, with *Also positions*, recomputes the layout and turns it onto the map. On the map, a **dashed ring** marks nodes whose cluster-mates change between runs (wider = less stable; stability is the mean Jaccard similarity of a node's cluster-mates, 1 = always the same), and a **soft disc** shows how far the node moves. The panel gives mean stability, the number of nodes below 0.7 and the median spread; *Color by: Cluster stability* colours the nodes by stability. Note: links of weight 1 disappear in about a third of the runs, so sparse networks (many weak links) look uncertain; and inside a dense group a node's exact place is arbitrary, so large discs there are expected. 20 runs take about a second for 150 nodes with Stress majorization or ForceAtlas2, longer with VOS-inspired.
 
@@ -457,6 +464,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9999) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.99991) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

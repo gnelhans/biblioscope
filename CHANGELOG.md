@@ -1,5 +1,15 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.99991 (2026-12-24)
+
+**Networks**
+- Sifferfälten går att skriva i: värdet kontrolleras först vid Enter eller när fältet lämnas (tidigare hoppade t.ex. 5 till 10 innan 50 hann skrivas, och 1 visades som 01).
+- *Max. nodes* upp till 2000.
+- Co-citering: *Min. citing records* (citeringar inom samlingen) och *Min. GCS* (bara dokument); manualens uppgift om lokala citeringar rättad.
+- VOS-inspired: attraktion och repulsion som heltal från −10 till 10 (a > r), anmärkning utanför −2…2.
+- "Mean year …" utan "(VOSviewer)" i listan.
+- Tidsanimering även i Landscape, Territories och Matrix.
+
 ## Version 0.9999 (2026-12-24)
 
 **Networks (karta)**

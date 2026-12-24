@@ -1,4 +1,4 @@
-# BiblioScope 0.9999 – Instruktionsbok för studenter
+# BiblioScope 0.99991 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -133,9 +133,16 @@ Författare jämförs på efternamn och första initial, utan accenter och skilj
 
 Som i VOSviewer avgör gränsvärden vilka noder som tas med:
 
-- **Min. documents** – minsta antal publikationer bakom en nod (för co-citering: antal citerande publikationer).
-- **Min. citations** – minsta antal citeringar (summan av citeringar i databasen; för co-citering av publikationer: lokala citeringar).
-- **Max. nodes** – högst så många noder visas (10–500), de största först.
+- **Min. documents** – minsta antal publikationer i samlingen bakom en nod.
+- **Min. citations** – minsta antal citeringar: summan av posternas citeringar i databasen (Times Cited).
+- **Max. nodes** – högst så många noder visas (10–2000), de största först. Över ungefär 500 noder tar layouterna märkbart längre tid (Stress majorization: ungefär 11 sekunder för 2000 noder; VOS-inspired längre).
+
+Vid **co-citering** heter fälten något annat, eftersom noderna är citerade verk, författare eller källor och inte poster:
+
+- **Min. citing records** (minsta antal citerande poster) – hur många poster i samlingen som citerar noden, alltså dess antal citeringar *inom samlingen* (som VOSviewers *minimum number of citations* för en citerad referens, författare eller källa).
+- **Min. GCS** (bara för co-citering av dokument) – det citerade verkets citeringar i databasen (Times Cited). Bara citerade verk som själva är poster i samlingen har det talet, så ett värde över 0 utesluter alla andra citerade verk. För co-citering av författare och källor finns inget sådant tal, och fältet döljs.
+
+Skriv ett värde och tryck Enter (eller lämna fältet); värdet kontrolleras först då, så att man t.ex. kan skriva 50 utan att fältet hoppar. Pilarna ändrar värdet direkt; Esc återställer det tidigare värdet.
 
 Statusraden visar hur många noder som uppfyller gränsvärdena och hur många noder och länkar som visas. Börja strikt (till exempel *Min. documents* 3–5 för författare) och sänk gränsvärdena stegvis. Stora nätverk är svåra att läsa och tar längre tid att rita.
 
@@ -146,7 +153,7 @@ Statusraden visar hur många noder som uppfyller gränsvärdena och hur många n
 | Layout | Karaktär | Inställningar |
 |---|---|---|
 | **ForceAtlas2** | Kraftbaserad layout som i Gephi. Tydliga kluster. | *Attraction* (drar ihop länkade noder), *Repulsion* (skjuter isär alla noder), *Gravity* (drar mot mitten) |
-| **VOS-inspired** | Bygger på samma princip som VOSviewer. Rekommenderas för jämförelser med VOSviewer-kartor. | *Normalization* (association strength är VOSviewers standard), *Attraction* och *Repulsion*: exponenter för avståndet i VOS-metodens kvalitetsfunktion, inte styrkor. Därför heltal, och attraktionen måste vara större än repulsionen. VOSviewer använder 2 och 1 och anger −2 till 2 som typiska värden. Lägre värden sprider kartan jämnare, högre ger tätare grupper. |
+| **VOS-inspired** | Bygger på samma princip som VOSviewer. Rekommenderas för jämförelser med VOSviewer-kartor. | *Normalization* (association strength är VOSviewers standard), *Attraction* och *Repulsion*: exponenter för avståndet i VOS-metodens kvalitetsfunktion, inte styrkor. Därför heltal, och attraktionen måste vara större än repulsionen. VOSviewer använder 2 och 1 och anger −2 till 2 som typiska värden; BiblioScope tar heltal från −10 till 10 och visar en anmärkning utanför −2 till 2 (algoritmen skulle klara bråktal också, men heltal håller kartorna jämförbara med VOSviewer). Lägre värden sprider kartan jämnare, högre ger tätare grupper. |
 | **Stress majorization** (stress-majorisering) | Avstånden på skärmen följer de kortaste vägarna i nätverket. Bra översikt över helheten. | *Use link strength* (starka länkar räknas som korta vägar), *Weight exponent α* (2 = noggrant i grannskapen, standard; 0 = noggrant i helheten), *Iterations* |
 | **Force (classic)** | Den animerade layouten från tidigare versioner. | inga |
 
@@ -177,7 +184,7 @@ Klustringen beror inte på layouten. Ett kluster är ett förslag, inte ett fakt
 - **Hide labels of smallest** (0–90 %): döljer etiketterna för de minsta noderna. Är noderna lika stora döljs först de med minst antal länkar. En vald nod och, vid *Highlight links*, dess grannar behåller sina etiketter.
 - **Color by** (färg efter): *Cluster* (standard), publiceringsår eller ett nätverksmått.
   - *Median publication year*: medianåret för posterna bakom noden. Medianen påverkas inte av enstaka mycket gamla eller nya poster, till skillnad från medelvärdet.
-  - *Mean publication year (VOSviewer)*: medelvärdet, som VOSviewers *average publication year*, för jämförelser.
+  - *Mean publication year*: medelvärdet, som VOSviewers *average publication year*, för jämförelser.
   - I co-citering är posterna bakom noden de *citerande* posterna, så året visar när noden citeras. För *Unit = Article* finns också *Publication year of the cited work*, det citerade verkets eget år.
   - Färgskalan går från 5:e till 95:e percentilen av nodernas värden, så att enstaka extrema noder inte bestämmer skalan. Grå nod: inget värde.
 - **Cluster palette** och **Colour scale**: välj färger. *Okabe–Ito*, *Tol Bright* och *Tol Muted* (kluster) samt *Viridis* och *Cividis* (år och mått) går att skilja även med de vanligaste formerna av färgblindhet. De färgblindsäkra klusterpaletterna upprepar inte färger: kluster utöver palettens antal färger blir grå. Klusterpaletten gäller även i *Historiograph*.
@@ -242,7 +249,7 @@ Så läser du den: ett tätt kvadratiskt block på diagonalen är ett sammanhål
 
 **Grupp A mot B.** *Color by: Group A vs B (comparison)* färgar varje nod efter hur mycket mer den hör till den ena gruppen än den andra. *Compare by*: *Period* (ett reglage anger grupp A:s sista år), *Database* (databas; sammanslagna poster räknas för varje databas de kommer från), *Country*, *Journal* eller *Document type*, med *Group B* antingen ett annat värde eller *All other records* (alla övriga poster). Färgen är d = (pA − pB)/(pA + pB), där pA är nodens poster i A delat med alla poster i A (och likadant för B), så att en liten grupp inte dränks av en stor: lila = mest A, ljusgrå = lika, orange = mest B (ColorBrewer PuOr, färgblindsäker). Mörkgrå: inga poster i någon av grupperna. Nodrutan visar antalen. På dokumentnivå är varje nod en post, så noderna blir helt A eller helt B; jämförelsen säger mest för författare, tidskrifter, citerade verk och nyckelord.
 
-**Tidsanimering.** Kryssa i *Time animation* under kartan. Layouten ligger fast medan året ändras: en nod visas från första året med en post bakom sig (i co-citering den första citerande posten), och storleken växer med posterna fram till året (*Cumulative*) eller inom de senaste 1–10 åren (*Window*). Länkar visas mellan noder som syns. *▶ Play* stegar genom åren (*Slow*, *Normal*, *Fast*); dra i reglaget för att gå till ett år. Är *Node size by* satt till ett mått följer storleken måttet, och bara när noden visas följer tiden.
+**Tidsanimering.** Kryssa i *Time animation* under kartan (och under landskapet, territorierna och matrisen). I *Landscape* växer ytan med de noder som finns, och färgskalan ligger kvar på slutårets nivå, så att tidiga år ser glesare ut; i *Territories* ritas cellerna om för de noder som finns (namnen bygger på alla år); i *Matrix* ligger raderna och deras ordning fast och bara länkar mellan noder som finns visas. Layouten ligger fast medan året ändras: en nod visas från första året med en post bakom sig (i co-citering den första citerande posten), och storleken växer med posterna fram till året (*Cumulative*) eller inom de senaste 1–10 åren (*Window*). Länkar visas mellan noder som syns. *▶ Play* stegar genom åren (*Slow*, *Normal*, *Fast*); dra i reglaget för att gå till ett år. Är *Node size by* satt till ett mått följer storleken måttet, och bara när noden visas följer tiden.
 
 **Osäkerhet.** *Run bootstrap* (panelgruppen *Uncertainty*) visar hur mycket kartan skulle ändras med lite andra data. Varje körning drar varje länkvikt ur en Poissonfördelning med den observerade vikten som medelvärde, klustrar om med samma inställningar och, med *Also positions*, räknar om layouten och vrider in den mot kartan. På kartan markerar en **streckad ring** noder vars klusterkamrater byts mellan körningarna (bredare = mindre stabil; stabiliteten är medelvärdet av Jaccardlikheten mellan nodens klusterkamrater, 1 = alltid samma), och en **mjuk skiva** visar hur långt noden flyttar sig. Panelen visar medelstabilitet, antal noder under 0,7 och median­spridning; *Color by: Cluster stability* färgar noderna efter stabilitet. Obs: länkar med vikten 1 försvinner i ungefär en tredjedel av körningarna, så glesa nätverk (många svaga länkar) ser osäkra ut; och inne i en tät grupp är en nods exakta plats godtycklig, så stora skivor där är väntade. 20 körningar tar ungefär en sekund för 150 noder med Stress majorization eller ForceAtlas2, längre med VOS-inspired.
 
@@ -458,6 +465,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9999) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.99991) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

@@ -1345,6 +1345,16 @@ function SectionTitle({children,icon}){return(<div style={{display:"flex",alignI
 function Card({children,style}){return<div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:24,minWidth:0,boxSizing:"border-box",...style}}>{children}</div>;}
 function SrcBadge({src}){return<span style={{fontSize:9,fontWeight:700,fontFamily:mono,padding:"2px 6px",borderRadius:3,background:`${SRC_COLORS[src]||C.textDim}22`,color:SRC_COLORS[src]||C.textDim,letterSpacing:.5,textTransform:"uppercase"}}>{src}</span>;}
 const btnBase={border:"none",borderRadius:6,padding:"6px 14px",fontSize:11,fontWeight:600,cursor:"pointer",fontFamily:mono,transition:"all .15s"};
+// Number field that can be typed into freely (0.99991): the text is kept as typed and handed on (and clamped by the
+// caller) only on Enter, on leaving the field, or when the spinner arrows are used. Calls onChange({target:{value}}).
+function NumInput({value,onChange,...rest}){
+  const[t,setT]=useState(String(value??""));const[focus,setFocus]=useState(false);
+  useEffect(()=>{if(!focus)setT(String(value??""));},[value,focus]);
+  const commit=txt=>{if(String(txt).trim()===""||Number.isNaN(+txt)){setT(String(value??""));return;}onChange({target:{value:txt}});};
+  return<input type="number" {...rest} value={t} onFocus={()=>setFocus(true)} onBlur={e=>{setFocus(false);commit(e.target.value);}}
+    onKeyDown={e=>{if(e.key==="Enter"){commit(e.currentTarget.value);e.currentTarget.blur();}if(e.key==="Escape"){setT(String(value??""));e.currentTarget.blur();}}}
+    onChange={e=>{setT(e.target.value);const it=e.nativeEvent&&e.nativeEvent.inputType;if(!it||!/^(insert|delete|history)/.test(it))commit(e.target.value);}}/>;
+}
 function PillBtn({active,children,onClick,style:s,title}){return<button onClick={onClick} title={title} style={{...btnBase,background:active?C.accent:"transparent",color:active?C.onAccent:C.textDim,border:`1px solid ${active?C.accent:C.border}`,...s}}>{children}</button>;}
 
 /* ═══ D3 CHARTS (compact) ═══ */
@@ -1686,11 +1696,11 @@ const flowEdges=useMemo(()=>fSelf?hc.edges.filter(e=>!sharesAuthor(paperAk.get(e
 const flows=useMemo(()=>view==="papers"?null:buildAggregateFlow(hc.papers,flowEdges,getters[view],fN,fOpt),[view,hc,flowEdges,fN,getters,fOpt]);const EMPTYF={nodes:[],links:[]};const authorFlow=view==="authors"?flows:EMPTYF,journalFlow=view==="journals"?flows:EMPTYF,countryFlow=view==="countries"?flows:EMPTYF,instFlow=view==="institutions"?flows:EMPTYF,instSubFlow=view==="institutions_sub"?flows:EMPTYF;const recsWithRefs=hc.papers.filter(p=>p.ncr>0).length;
   return(<div style={{display:"flex",flexDirection:"column",gap:24}}><div style={{display:"flex",gap:12,flexWrap:"wrap"}}>{[{l:"Local Citations",v:hc.totalLCS,s:`${hc.papersWithLCS} cited locally`,c:C.accent},{l:"Local References",v:hc.totalLCR,s:`${hc.papersWithLCR} referencing locally`,c:C.teal},{l:"Citation Edges",v:hc.edges.length,s:"directed links",c:C.purple},{l:"Papers w/ Refs",v:recsWithRefs,s:`of ${hc.papers.length} total`,c:C.blue}].map((s,i)=>(<div key={i} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:10,padding:"14px 20px",flex:1,minWidth:140}}><div style={{fontSize:10,color:C.textDim,textTransform:"uppercase",letterSpacing:1.5,fontFamily:mono,marginBottom:4}}>{s.l}</div><div style={{fontSize:24,fontWeight:700,color:s.c,fontFamily:"Georgia,'Times New Roman',serif"}}>{s.v}</div><div style={{fontSize:10,color:C.textDim,marginTop:2}}>{s.s}</div></div>))}</div>
     <Card><div style={{display:"flex",alignItems:"center",gap:16,marginBottom:20,flexWrap:"wrap"}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono,textTransform:"uppercase",letterSpacing:1.5}}>View</span><div style={{display:"flex",gap:6}}>{[{id:"papers",l:"📄 Papers"},{id:"authors",l:"👤 Authors"},{id:"journals",l:"📚 Journals"},{id:"countries",l:"🌍 Countries"},{id:"institutions",l:"🏛️ Institutions"},{id:"institutions_sub",l:"🏢 Institutions with Subdivision"}].map(v=><PillBtn key={v.id} active={view===v.id} onClick={()=>setView(v.id)}>{v.l}</PillBtn>)}</div></div>
-      {view==="papers"&&<div style={{display:"flex",alignItems:"center",gap:16,marginBottom:16,flexWrap:"wrap"}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono,textTransform:"uppercase",letterSpacing:1.5}}>Filter</span><div style={{display:"flex",gap:6}}>{[{id:"gcs",l:"Top GCS"},{id:"lcs",l:"Top LCS"},{id:"linkage",l:"Top Linked"},{id:"pagerank",l:"Top PageRank"},{id:"authority",l:"Top Authority"},{id:"spc",l:"Top SPC"},{id:"mainpath",l:"Main path"}].map(f=><PillBtn key={f.id} active={filterMode===f.id} onClick={()=>setFilterMode(f.id)}>{f.l}</PillBtn>)}</div>{filterMode!=="mainpath"&&<div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>N =</span><input type="range" min={5} max={maxN} value={topN} onChange={e=>setTopN(+e.target.value)} style={{width:120,accentColor:C.accent}}/><span style={{fontSize:13,color:C.accent,fontWeight:700,fontFamily:mono,minWidth:30}}>{topN}</span></div>}{filterMode==="mainpath"&&<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>Search</span><select value={mpMethod} onChange={e=>setMpMethod(e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"5px 8px",fontSize:12,fontFamily:"inherit"}}><option value="global">Global (largest total SPC)</option><option value="local">Local forward (from the sources)</option><option value="key">Key-route (top SPC arcs)</option></select>{mpMethod==="key"&&<><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>Key routes</span><input type="number" min={1} max={20} value={keyK} onChange={e=>setKeyK(Math.min(20,Math.max(1,Math.round(+e.target.value||1))))} style={{width:56,background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"5px 8px",fontSize:12}}/></>}</div>}</div>}
+      {view==="papers"&&<div style={{display:"flex",alignItems:"center",gap:16,marginBottom:16,flexWrap:"wrap"}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono,textTransform:"uppercase",letterSpacing:1.5}}>Filter</span><div style={{display:"flex",gap:6}}>{[{id:"gcs",l:"Top GCS"},{id:"lcs",l:"Top LCS"},{id:"linkage",l:"Top Linked"},{id:"pagerank",l:"Top PageRank"},{id:"authority",l:"Top Authority"},{id:"spc",l:"Top SPC"},{id:"mainpath",l:"Main path"}].map(f=><PillBtn key={f.id} active={filterMode===f.id} onClick={()=>setFilterMode(f.id)}>{f.l}</PillBtn>)}</div>{filterMode!=="mainpath"&&<div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>N =</span><input type="range" min={5} max={maxN} value={topN} onChange={e=>setTopN(+e.target.value)} style={{width:120,accentColor:C.accent}}/><span style={{fontSize:13,color:C.accent,fontWeight:700,fontFamily:mono,minWidth:30}}>{topN}</span></div>}{filterMode==="mainpath"&&<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>Search</span><select value={mpMethod} onChange={e=>setMpMethod(e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"5px 8px",fontSize:12,fontFamily:"inherit"}}><option value="global">Global (largest total SPC)</option><option value="local">Local forward (from the sources)</option><option value="key">Key-route (top SPC arcs)</option></select>{mpMethod==="key"&&<><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>Key routes</span><NumInput min={1} max={20} value={keyK} onChange={e=>setKeyK(Math.min(20,Math.max(1,Math.round(+e.target.value||1))))} style={{width:56,background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"5px 8px",fontSize:12}}/></>}</div>}</div>}
       {view!=="papers"&&(()=>{const sel={background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12,fontFamily:"inherit"};const lab={display:"flex",alignItems:"center",gap:6};const maxF=Math.max(1,...(flows?flows.links.map(l=>l.value):[1]));return<>
         <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:12,flexWrap:"wrap"}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono,textTransform:"uppercase",letterSpacing:1.5}}>Select</span><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{[{id:"records",l:"Top Records",t:"Most records in the collection (as before)"},{id:"lcs",l:"Top LCS",t:"Most local citations: the sum of LCS over the records"},{id:"gcs",l:"Top GCS",t:"Most global citations: the sum of GCS over the records"},{id:"linkage",l:"Top Linked",t:"Largest LCS + LCR summed over the records"},{id:"flowin",l:"Top Cited in flow",t:"Most citations received from other entities (weighted in-degree in the full flow)"},{id:"pagerank",l:"Top PageRank",t:"Largest PageRank in the full citation flow between all entities"},{id:"mainpath",l:"Main path",t:"Entities of the records on the main path, and only the main-path citations between them"}].map(f=><PillBtn key={f.id} active={fRank===f.id} onClick={()=>setFRank(f.id)} title={f.t}>{f.l}</PillBtn>)}</div>
           <div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>N =</span><input type="range" min={5} max={100} value={fN} onChange={e=>setTopN(+e.target.value)} style={{width:120,accentColor:C.accent}}/><span style={{fontSize:13,color:C.accent,fontWeight:700,fontFamily:mono,minWidth:30}}>{fN}</span></div>
-          {fRank==="mainpath"&&<label style={{...lab,fontSize:11,color:C.textDim}}>Search<select value={mpMethod} onChange={e=>setMpMethod(e.target.value)} style={sel}><option value="global">Global</option><option value="local">Local forward</option><option value="key">Key-route</option></select>{mpMethod==="key"&&<input type="number" min={1} max={20} value={keyK} onChange={e=>setKeyK(Math.min(20,Math.max(1,Math.round(+e.target.value||1))))} style={{...sel,width:52}} title="Number of key routes"/>}</label>}</div>
+          {fRank==="mainpath"&&<label style={{...lab,fontSize:11,color:C.textDim}}>Search<select value={mpMethod} onChange={e=>setMpMethod(e.target.value)} style={sel}><option value="global">Global</option><option value="local">Local forward</option><option value="key">Key-route</option></select>{mpMethod==="key"&&<NumInput min={1} max={20} value={keyK} onChange={e=>setKeyK(Math.min(20,Math.max(1,Math.round(+e.target.value||1))))} style={{...sel,width:52}} title="Number of key routes"/>}</label>}</div>
         <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:16,flexWrap:"wrap",fontSize:11,color:C.textDim}}>
           <span style={{fontFamily:mono,textTransform:"uppercase",letterSpacing:1.5}}>Display</span>
           <label style={lab}>Layout<select value={fLayout} onChange={e=>setFLayout(e.target.value)} style={sel}><option value="force">Force</option><option value="year" title="Earliest year at the top">By year</option></select></label>
@@ -1701,12 +1711,12 @@ const flows=useMemo(()=>view==="papers"?null:buildAggregateFlow(hc.papers,flowEd
           <label style={lab}>Links<select value={fEdge} onChange={e=>setFEdge(e.target.value)} style={sel}><option value="arrows">Arrows</option><option value="tapered">Tapered</option><option value="plain">Plain lines</option></select></label>
           <label style={lab}>Shape<select value={fShape} onChange={e=>setFShape(e.target.value)} style={sel}><option value="straight">Straight</option><option value="curved">Curved</option></select></label>
           <label style={{...lab,cursor:"pointer"}} title="Leave out every citation where the citing and the cited record share at least one author (author self-citation). A paper by A and C citing a paper by A and B then adds nothing, not even C → B."><input type="checkbox" checked={fSelf} onChange={e=>setFSelf(e.target.checked)} style={{accentColor:C.accent}}/>Exclude author self-citations{fSelf?` (${(hc.edges.length-flowEdges.length).toLocaleString("en")} of ${hc.edges.length.toLocaleString("en")} left out)`:""}</label>
-          <label style={lab} title="Hide arrows that carry fewer citations">Min. citations per arrow<input type="number" min={1} max={maxF} value={Math.min(fMin,maxF)} onChange={e=>setFMin(Math.max(1,Math.round(+e.target.value||1)))} style={{...sel,width:56}}/></label>
+          <label style={lab} title="Hide arrows that carry fewer citations">Min. citations per arrow<NumInput min={1} max={maxF} value={Math.min(fMin,maxF)} onChange={e=>setFMin(Math.max(1,Math.round(+e.target.value||1)))} style={{...sel,width:56}}/></label>
         </div></>;})()}
       {view==="papers"&&<div style={{display:"flex",alignItems:"center",gap:14,marginBottom:16,flexWrap:"wrap",fontSize:11,color:C.textDim}}>
         <span style={{fontFamily:mono,textTransform:"uppercase",letterSpacing:1.5}}>Clusters</span>
-        <label style={{display:"flex",alignItems:"center",gap:6}}>Resolution<input type="number" min={0.05} max={10} step={0.1} value={hcRes} onChange={e=>setHcRes(Math.min(10,Math.max(0.05,+e.target.value||1)))} style={{width:60,background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}/></label>
-        <label style={{display:"flex",alignItems:"center",gap:6}}>Min. size<input type="number" min={1} max={100} value={hcMinCl} onChange={e=>setHcMinCl(Math.min(100,Math.max(1,Math.round(+e.target.value||1))))} style={{width:56,background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}/></label>
+        <label style={{display:"flex",alignItems:"center",gap:6}}>Resolution<NumInput min={0.05} max={10} step={0.1} value={hcRes} onChange={e=>setHcRes(Math.min(10,Math.max(0.05,+e.target.value||1)))} style={{width:60,background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}/></label>
+        <label style={{display:"flex",alignItems:"center",gap:6}}>Min. size<NumInput min={1} max={100} value={hcMinCl} onChange={e=>setHcMinCl(Math.min(100,Math.max(1,Math.round(+e.target.value||1))))} style={{width:56,background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}/></label>
         <label style={{display:"flex",alignItems:"center",gap:6}}>Show<select value={clFocus==null?"":clFocus} onChange={e=>setClFocus(e.target.value===""?null:+e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}><option value="">All clusters</option>{hcClus.clusters.map(c=><option key={c.id} value={c.id}>Cluster {c.id+1} ({c.size})</option>)}</select></label>
         <label style={{display:"flex",alignItems:"center",gap:6}}>Colour<select value={colorBy} onChange={e=>setColorBy(e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}><option value="cluster">Clusters</option><option value="lcs">Cited locally or not (as before)</option></select></label>
         <label style={{display:"flex",alignItems:"center",gap:6}}>Node size<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 6px",fontSize:12}}>{["lcs","gcs","pagerank","authority","spc"].map(k=><option key={k} value={k}>{HC_MEASURES[k].l}</option>)}</select></label>
@@ -2520,10 +2530,10 @@ function EntityPicker({options,value,onChange,color,placeholder}){
 function YearRangePicker({minY,maxY,from,to,onChange,color}){
   return(
     <div style={{display:"flex",alignItems:"center",gap:8,background:C.bg,border:`1px solid ${color}`,borderRadius:8,padding:"8px 12px"}}>
-      <input type="number" value={from} min={minY} max={maxY} onChange={e=>onChange(+e.target.value,to)}
+      <NumInput value={from} min={minY} max={maxY} onChange={e=>onChange(+e.target.value,to)}
         style={{width:66,background:"transparent",border:`1px solid ${C.border}`,borderRadius:5,padding:"5px 7px",fontSize:12,color:C.textBright,fontFamily:mono,outline:"none"}}/>
       <span style={{color:C.textDim,fontSize:11}}>→</span>
-      <input type="number" value={to} min={minY} max={maxY} onChange={e=>onChange(from,+e.target.value)}
+      <NumInput value={to} min={minY} max={maxY} onChange={e=>onChange(from,+e.target.value)}
         style={{width:66,background:"transparent",border:`1px solid ${C.border}`,borderRadius:5,padding:"5px 7px",fontSize:12,color:C.textBright,fontFamily:mono,outline:"none"}}/>
       <span style={{fontSize:10,color:C.textDim,fontFamily:mono,marginLeft:"auto"}}>{Math.max(0,to-from+1)} yr</span>
     </div>
@@ -3397,7 +3407,7 @@ function layoutStress(N,E,opt={}){
    the Louvain method (local moving + aggregation), several random starts. Clusters smaller than the
    minimum size are merged into the cluster they are most strongly linked to; isolated nodes stay unclustered. */
 const CLUSTER_PAL=["#e15759","#59a14f","#4e79a7","#edc948","#b07aa1","#76b7b2","#f28e2b","#9c755f","#ff9da7","#86bc86","#a0cbe8","#d4a6c8","#bab0ac","#8cd17d"];
-const BS_VERSION="0.9999";   // shown in reports; keep in step with the header and package.json
+const BS_VERSION="0.99991";   // shown in reports; keep in step with the header and package.json
 /* Colour palettes (0.999). Categorical ones for clusters; the colour-blind safe ones do not repeat:
    clusters beyond the palette are grey. Okabe & Ito 2008; Tol 2021 (personal.sron.nl/~pault); ColorBrewer (Brewer). */
 const CAT_PALETTES={
@@ -4310,13 +4320,15 @@ function matrixOrder(nodes,links,clusters,order,str){
   }
   return out;
 }
-function buildMatrix(net,clus,{value,order,level,linkShare,backbone}){
+function buildMatrix(net,clus,{value,order,level,linkShare,backbone,hiddenIds=null}){
   const idSet=new Set(net.nodes.map(n=>n.id));
   const links=(net.layoutLinks||net.links).filter(l=>l.source!==l.target&&idSet.has(l.source)&&idSet.has(l.target));
   const{lv}=linkStrengthFn(links,value);
   const cnt=l=>l.w??1;const as=linkStrengthFn(links,"assoc").lv;
   const str=value==="assoc"?lv:cnt;
-  const vis=filterLinks(links,str,backbone,linkShare);
+  const vis0=filterLinks(links,str,backbone,linkShare);
+  // time animation: links to nodes not yet present are not shown (rows and order stay fixed)
+  const vis=hiddenIds?new Set([...vis0].filter(l=>!hiddenIds.has(l.source)&&!hiddenIds.has(l.target))):vis0;
   const pct=(arr,f)=>{if(!arr.length)return 1;const s=[...arr].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.round(f*(s.length-1)))]||s[s.length-1]||1;};
   if(level==="clusters"){
     const cl=clus.clusters.filter(c=>c.size>0);const N=cl.length;const pos=new Map(cl.map((c,i)=>[c.id,i]));
@@ -4334,12 +4346,12 @@ function buildMatrix(net,clus,{value,order,level,linkShare,backbone}){
   const cells=[...all.values()].filter(c=>c.vis);
   const groups=[];if(order==="cluster"){let s=0;for(let i=1;i<=N;i++){const c=i<N?clus.byId.get(rows[i]):null;if(i===N||c!==clus.byId.get(rows[s])){groups.push({start:s,end:i,c:clus.byId.get(rows[s])});s=i;}}}
   const nodeBy=new Map(net.nodes.map(n=>[n.id,n]));
-  return{level,N,ids:rows,labels:rows.map(String),colors:rows.map(id=>clusterColor(clus.byId.get(id))),sizes:rows.map(id=>(nodeBy.get(id)||{}).count||1),
+  return{level,N,ids:rows,hidden:hiddenIds,labels:rows.map(String),colors:rows.map(id=>clusterColor(clus.byId.get(id))),sizes:rows.map(id=>(nodeBy.get(id)||{}).count||1),
     cells,all,vmax:pct(cells.map(c=>c.v),0.95),groups,nLinks:links.length,nVis:vis.size};
 }
-function MatrixView({net,clus,w,h,value="count",order="cluster",level="nodes",seqPal="viridis",labelSize=10,selected=null,highlight=null,onSelect,linkShare=1,backbone=0,valueLabel="Link weight",palKey="default",fit=true}){
+function MatrixView({net,clus,w,h,value="count",order="cluster",level="nodes",seqPal="viridis",labelSize=10,selected=null,highlight=null,onSelect,linkShare=1,backbone=0,valueLabel="Link weight",palKey="default",fit=true,hiddenIds=null}){
   const cv=useRef();const[hov,setHov]=useState(null);
-  const M=useMemo(()=>buildMatrix(net,clus,{value,order,level,linkShare,backbone}),[net,clus,value,order,level,linkShare,backbone,palKey]);
+  const M=useMemo(()=>buildMatrix(net,clus,{value,order,level,linkShare,backbone,hiddenIds}),[net,clus,value,order,level,linkShare,backbone,palKey,hiddenIds]);
   const P=(SEQ_PALETTES[seqPal]||SEQ_PALETTES.viridis).f;
   const col=v=>P(0.08+0.92*Math.sqrt(Math.max(0,Math.min(1,v/(M.vmax||1)))));
   // geometry: label margin L, cell size s
@@ -4377,7 +4389,7 @@ function MatrixView({net,clus,w,h,value="count",order="cluster",level="nodes",se
     g.font=`${labelSize}px ${mono}`;g.textBaseline="middle";
     const fit=t=>{const mw=L-14;if(g.measureText(t).width<=mw)return t;let a=0,b=t.length;while(a<b){const m=(a+b+1)>>1;if(g.measureText(t.slice(0,m)+"…").width<=mw)a=m;else b=m-1;}return t.slice(0,a)+"…";};
     if(showLabels){
-      for(let i=0;i<N;i++){const on=!nb||nb.has(M.ids?M.ids[i]:null);const isSel=M.ids&&M.ids[i]===selected;g.fillStyle=isSel?C.accent:on?C.text:C.textDim;g.globalAlpha=on?1:.45;const t=fit(M.labels[i]);
+      for(let i=0;i<N;i++){const on=(!nb||nb.has(M.ids?M.ids[i]:null))&&!(M.hidden&&M.ids&&M.hidden.has(M.ids[i]));const isSel=M.ids&&M.ids[i]===selected;g.fillStyle=isSel?C.accent:on?C.text:C.textDim;g.globalAlpha=on?1:.45;const t=fit(M.labels[i]);
         g.textAlign="right";g.fillText(t,L-11,X(i)+s/2);
         g.save();g.translate(X(i)+s/2,L-11);g.rotate(-Math.PI/2);g.textAlign="left";g.fillText(t,0,0);g.restore();}
     }else{
@@ -4434,7 +4446,7 @@ function blurGrid(a,gw,gh,r){ // three box blurs ≈ Gaussian; r in cells
   for(let k=0;k<3;k++){pass(a,t,true);pass(t,a,false);}return a;
 }
 function hexRgb(c){const m=/^#?([0-9a-f]{6})$/i.exec(c);if(m){const v=parseInt(m[1],16);return[v>>16&255,v>>8&255,v&255];}const r=d3.rgb(c);return[r.r,r.g,r.b];}
-function LandscapeView({nodes,clusters,w,h,weightOf,mode="density",bandwidth=0.06,levels=12,shade=true,showNodes=true,nLabels=20,seqPal="viridis",palKey="default",labelSize=10,labelScale=true,selected=null,onSelect,wScale="sqrt"}){
+function LandscapeView({nodes,clusters,w,h,weightOf,mode="density",bandwidth=0.06,levels=12,shade=true,showNodes=true,nLabels=20,seqPal="viridis",palKey="default",labelSize=10,labelScale=true,selected=null,onSelect,wScale="sqrt",refNodes=null,refWeightOf=null}){
   const tw=wScale==="log"?(v=>Math.log1p(v)):wScale==="sqrt"?(v=>Math.sqrt(v)):(v=>v);
   const sr=useRef(),gRef=useRef(),zRef=useRef(d3.zoomIdentity);const sc=Math.min(w,h)*0.44;const CS=3;
   const X=x=>w/2+x*sc,Y=y=>h/2+y*sc;
@@ -4448,8 +4460,12 @@ function LandscapeView({nodes,clusters,w,h,weightOf,mode="density",bandwidth=0.0
     const sigma=bandwidth*sc/CS;const r=Math.max(1,Math.round(Math.sqrt(12*sigma*sigma/3+1)/2));   // box radius for 3 passes ≈ σ
     for(const g of grids.values())blurGrid(g,gw,gh,r);
     const tot=new Float32Array(N);for(const g of grids.values())for(let i=0;i<N;i++)tot[i]+=g[i];
-    // top of the scale at the 99th percentile of the cells with density, so one heavy node does not flatten the rest
-    let mx=0;{const nz=[];for(let i=0;i<N;i++)if(tot[i]>1e-9)nz.push(tot[i]);nz.sort((a,b)=>a-b);mx=nz.length?nz[Math.min(nz.length-1,Math.floor(nz.length*0.99))]:1;}mx=mx||1;
+    // top of the scale at the 99th percentile of the cells with density, so one heavy node does not flatten the rest;
+    // during a time animation the top is taken from the full data (refNodes), so early years look sparser, not rescaled
+    const p99=arr=>{const nz=[];for(let i=0;i<arr.length;i++)if(arr[i]>1e-9)nz.push(arr[i]);nz.sort((a,b)=>a-b);return nz.length?nz[Math.min(nz.length-1,Math.floor(nz.length*0.99))]:1;};
+    let mx=0;if(refNodes&&refWeightOf){const R0=new Float32Array(N);for(const n of refNodes){const fx=X(n.x)/CS,fy=Y(n.y)/CS;const x0=Math.floor(fx),y0=Math.floor(fy),ax=fx-x0,ay=fy-y0,wt=tw(refWeightOf(n));
+        for(const [dx,dy,f] of [[0,0,(1-ax)*(1-ay)],[1,0,ax*(1-ay)],[0,1,(1-ax)*ay],[1,1,ax*ay]]){const x=x0+dx,y=y0+dy;if(x>=0&&x<gw&&y>=0&&y<gh)R0[y*gw+x]+=wt*f;}}
+      blurGrid(R0,gw,gh,r);mx=p99(R0);}else mx=p99(tot);mx=mx||1;
     const H=new Float64Array(N);for(let i=0;i<N;i++)H[i]=Math.min(1,tot[i]/mx);
     // colour image
     const cnv=document.createElement("canvas");cnv.width=gw;cnv.height=gh;const ctx=cnv.getContext("2d");const img=ctx.createImageData(gw,gh);
@@ -4469,7 +4485,7 @@ function LandscapeView({nodes,clusters,w,h,weightOf,mode="density",bandwidth=0.0
     const cont=thr.length?d3.contours().size([gw,gh]).thresholds(thr)(H):[];
     const gp=d3.geoPath(d3.geoIdentity().scale(CS));
     return{url:cnv.toDataURL(),gw,gh,paths:cont.map((c,i)=>({d:gp(c),major:(i+1)%5===0,v:c.value})),canvas:cnv};
-  },[nodes,clusters,w,h,weightOf,mode,bandwidth,levels,shade,seqPal,palKey,wScale]);
+  },[nodes,clusters,w,h,weightOf,mode,bandwidth,levels,shade,seqPal,palKey,wScale,refNodes,refWeightOf]);
   // labels: the heaviest nodes first, skipping any that would overlap an earlier label
   const labels=useMemo(()=>{const ws=nodes.map(weightOf),wMed=[...ws].sort((a,b)=>a-b)[ws.length>>1]||1;
     const ord=[...nodes].sort((a,b)=>weightOf(b)-weightOf(a));const boxes=[],out=[];
@@ -4785,7 +4801,8 @@ function NetworkPanel({records,hc}){
   const effUnit=meta.units.includes(unit)?unit:meta.units[0];
   const prepared=useMemo(()=>{const canon=canonicalizeAuthors(records).records;return{records:canon,citedRefs:buildCitedRefsList(canon)};},[records]);
   const coEff=analysis==="coupling"?coauth:analysis==="cocitation"?(coauth==="keep"?"keep":"both"):"keep";
-  const result=useMemo(()=>buildAnalysisNetwork({...prepared,analysis,unit:effUnit,minDocs,minCites,maxNodes,coauth:coEff}),[prepared,analysis,effUnit,minDocs,minCites,maxNodes,coEff]);
+  const minCitesEff=analysis==="cocitation"&&effUnit!=="article"?0:minCites;   // co-citation of authors and sources has no citation count per node
+  const result=useMemo(()=>buildAnalysisNetwork({...prepared,analysis,unit:effUnit,minDocs,minCites:minCitesEff,maxNodes,coauth:coEff}),[prepared,analysis,effUnit,minDocs,minCitesEff,maxNodes,coEff]);
   const filt=useMemo(()=>filterComponents(result.network,comp),[result,comp]);
   const net=filt.network;
   const laid=useMemo(()=>layout==="d3"?null:layoutNetwork(net,layout,{attr,rep,grav,vosA,vosR,norm,stressWeighted:stressW,stressAlpha:stressA,stressIters:stressI}),[net,layout,attr,rep,grav,vosA,vosR,norm,stressW,stressA,stressI]);
@@ -4847,7 +4864,7 @@ function NetworkPanel({records,hc}){
   // (co-citation: a citing record), sized by its records up to that year (cumulative) or within the last k years (window)
   const nodeYears=useMemo(()=>new Map(net.nodes.map(n=>[n.id,((n.info&&n.info.docIdx)||[]).map(i=>recYears[i]).filter(y=>y>1000).sort((a,b)=>a-b)])),[net,recYears]);
   const tYearEff=tYear==null||tYear<yMinAll||tYear>yMaxAll?yMaxAll:tYear;
-  const tCounts=useMemo(()=>{if(!tOn||view!=="map")return null;const lo=tMode==="win"?tYearEff-tWin+1:-Infinity;const m=new Map();let mx=1;
+  const tCounts=useMemo(()=>{if(!tOn)return null;const lo=tMode==="win"?tYearEff-tWin+1:-Infinity;const m=new Map();let mx=1;
     for(const [id,ys] of nodeYears){let c=0;for(const y of ys){if(y>tYearEff)break;if(y>=lo)c++;}m.set(id,c);mx=Math.max(mx,ys.length);}
     return{m,mx};},[tOn,view,nodeYears,tYearEff,tMode,tWin]);
   const tHidden=useMemo(()=>tCounts?new Set([...tCounts.m].filter(([,c])=>!c).map(([id])=>id)):null,[tCounts]);
@@ -4866,6 +4883,7 @@ function NetworkPanel({records,hc}){
   },[base,ovKd,sc,scale,over,sizeVal]);
   const shown=useMemo(()=>laid?laid.nodes.map(n=>disp[n.id]?{...n,x:disp[n.id].x,y:disp[n.id].y}:n):[],[laid,disp]);
   const lWeight=useMemo(()=>sizeVal?(n=>Math.max(0,sizeVal.get(n.id)||0)):(n=>n.freq||n.count||1),[sizeVal]);
+  const tWeight=useMemo(()=>tCounts&&sizeBy==="docs"?(n=>tCounts.m.get(n.id)||0):lWeight,[tCounts,sizeBy,lWeight]);
   const hasSliders=layout==="fa2";
   const manual=layout!=="d3";
 
@@ -4893,14 +4911,14 @@ function NetworkPanel({records,hc}){
   const slider=(t,v,set,min,max,step)=>field(`${t} ${v.toFixed(2)}`,<input type="range" min={min} max={max} step={step} value={v} onChange={e=>set(+e.target.value)} style={{width:"100%",accentColor:C.accent}}/>);
   const grpT={fontSize:10.5,fontWeight:700,color:C.textBright,letterSpacing:1,textTransform:"uppercase",borderTop:`1px solid ${C.border}`,paddingTop:10,marginTop:2};
   const help=analysis==="cocitation"
-    ? "Min. documents = number of citing records in the collection. Min. citations applies to the document level only (local citations)."
+    ? `Co-citation: two nodes are linked when a record in the collection cites both; link strength = number of such records. Min. citing records = how many records in the collection cite the node (its citations within the collection).${effUnit==="article"?" Min. GCS = Times Cited in the database, known only for cited works that are themselves in the collection.":""}`
     : analysis==="coupling"
-    ? "Min. documents = number of records behind the node. Min. citations = sum of the records' citations. Link strength = number of shared references."
-    : "Min. documents = number of records behind the node. Min. citations = sum of the records' citations. Link strength = number of shared records.";
+    ? "Min. documents = number of records behind the node. Min. citations = sum of the records' citations (Times Cited). Link strength = number of shared references."
+    : "Min. documents = number of records behind the node. Min. citations = sum of the records' citations (Times Cited). Link strength = number of shared records.";
   const layoutHelp=layout==="fa2"
     ? "ForceAtlas2 (Jacomy et al. 2014, as in Gephi): linked nodes attract, all nodes repel, gravity holds the map together. Good general choice; groups become visible as dense regions. Attraction pulls linked nodes together, Repulsion pushes all nodes apart, Gravity pulls towards the center."
     : layout==="vos"
-    ? "VOS-inspired (Van Eck & Waltman's VOS mapping, independent implementation): distances reflect the association strength between nodes, as in VOSviewer. Attraction and Repulsion are exponents of the distance in VOS's quality function, not strengths, so they are whole numbers and Attraction must be greater than Repulsion. VOSviewer uses 2 and 1 by default and gives values between −2 and 2 as typical (alternatives: 2 and 0, 1 and 0, 1 and −1). Lower values spread the map more evenly; higher values give tighter groups."
+    ? "VOS-inspired (Van Eck & Waltman's VOS mapping, independent implementation): distances reflect the association strength between nodes, as in VOSviewer. Attraction and Repulsion are exponents of the distance in VOS's quality function, not strengths, so they are whole numbers and Attraction must be greater than Repulsion. VOSviewer uses 2 and 1 by default and gives values between −2 and 2 as typical (alternatives: 2 and 0, 1 and 0, 1 and −1). Lower values spread the map more evenly; higher values give tighter groups. Any whole numbers from −10 to 10 can be entered here; the algorithm itself would also accept fractions, but VOSviewer uses whole numbers, and so does BiblioScope, to keep maps comparable."
     : layout==="stress"
     ? "Stress majorization (SMACOF): distances on screen follow the shortest paths in the network, so the map keeps the overall structure (what is far from what). Weight exponent: 2 (default) favours local accuracy, lower values the global shape. With link strength, strong links count as short paths."
     : "Force (classic): the d3-force layout of versions 0.4 and 0.5, which moves while you look. Layout settings, node and label size and manual moves do not apply here.";
@@ -4913,9 +4931,9 @@ function NetworkPanel({records,hc}){
       <div style={{display:"flex",flexWrap:"wrap",gap:16,alignItems:"flex-end",marginBottom:10}}>
         {field("Analysis",<select value={analysis} onChange={e=>setAnalysis(e.target.value)} style={selStyle}>{NET_ANALYSES.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select>)}
         {field("Unit",<select value={effUnit} onChange={e=>setUnit(e.target.value)} style={selStyle}>{meta.units.map(u=><option key={u} value={u}>{NET_UNITS[u]}</option>)}</select>)}
-        {field("Min. documents",<input type="number" min={1} value={minDocs} onChange={e=>setMinDocs(Math.max(1,+e.target.value||1))} style={numStyle}/>)}
-        {field("Min. citations",<input type="number" min={0} value={minCites} onChange={e=>setMinCites(Math.max(0,+e.target.value||0))} style={numStyle}/>)}
-        {field("Max. nodes",<input type="number" min={10} max={500} value={maxNodes} onChange={e=>setMaxNodes(Math.min(500,Math.max(10,+e.target.value||150)))} style={numStyle}/>)}
+        {field(analysis==="cocitation"?"Min. citing records":"Min. documents",<NumInput min={1} value={minDocs} onChange={e=>setMinDocs(Math.max(1,Math.round(+e.target.value)||1))} style={numStyle} title={analysis==="cocitation"?"How many records in the collection cite the node: its citations within the collection (like VOSviewer's minimum number of citations of a cited reference, author or source)":"How many records in the collection are behind the node"}/>)}
+        {!(analysis==="cocitation"&&effUnit!=="article")&&field(analysis==="cocitation"?"Min. GCS":"Min. citations",<NumInput min={0} value={minCites} onChange={e=>setMinCites(Math.max(0,Math.round(+e.target.value)||0))} style={numStyle} title={analysis==="cocitation"?"Global citations (Times Cited in the database) of the cited work. Only cited works that are themselves records in the collection have this number; with a value above 0 all other cited works are left out.":"Sum of the global citations (Times Cited in the database) of the records behind the node"}/>)}
+        {field("Max. nodes",<NumInput min={10} max={2000} value={maxNodes} onChange={e=>setMaxNodes(Math.min(2000,Math.max(10,Math.round(+e.target.value)||150)))} style={numStyle} title="10–2000. Above about 500 nodes the layouts take noticeably longer, VOS-inspired most."/>)}
         {analysis==="coupling"&&field("Co-authorship",<select value={coauth} onChange={e=>setCoauth(e.target.value)} style={selStyle} title="Shared references that come from co-authored work inflate coupling: two co-authors share all references of their joint papers">
           <option value="keep">All links (as before)</option>
           <option value="both">{effUnit==="article"?"Ignore records with a shared author":"Ignore records written by both"}</option>
@@ -4937,19 +4955,19 @@ function NetworkPanel({records,hc}){
           onReport={view!=="map"?null:()=>downloadNodeReport({node:n,net,records,hc,svg:wr.current&&wr.current.querySelector("svg"),analysis,unit:effUnit,minDocs,minCites,maxNodes,layout,clusters:clus,linkWidth})}/>:null;})()}
         {net.nodes.length&&view==="territories"
           ?(layout==="d3"?<div style={{color:C.textDim,padding:20}}>Territories need a fixed layout: choose ForceAtlas2, VOS-inspired or Stress majorization under Layout.</div>
-            :<TerritoryView nodes={shown} links={net.links} clusters={clus.byId} records={records} w={w} h={graphH} reach={tReach} nameBy={tName} showLinks={tLinks} showNodes={lNodes} nLabels={tLab} labelSize={labelSize} labelScale={labelScale} palKey={catPal} selected={sel} onSelect={id=>{setSel(id);setHl(null);}} weightOf={lWeight}/>)
+            :<TerritoryView nodes={tHidden?shown.filter(n=>!tHidden.has(n.id)):shown} links={net.links} clusters={clus.byId} records={records} w={w} h={graphH} reach={tReach} nameBy={tName} showLinks={tLinks} showNodes={lNodes} nLabels={tLab} labelSize={labelSize} labelScale={labelScale} palKey={catPal} selected={sel} onSelect={id=>{setSel(id);setHl(null);}} weightOf={tWeight}/>)
           :net.nodes.length&&view==="landscape"
           ?(layout==="d3"?<div style={{color:C.textDim,padding:20}}>The landscape needs a fixed layout: choose ForceAtlas2, VOS-inspired or Stress majorization under Layout.</div>
-            :<LandscapeView nodes={shown} clusters={clus.byId} w={w} h={graphH} weightOf={lWeight} mode={lMode} bandwidth={lBw} levels={lLev} shade={lShade} showNodes={lNodes} nLabels={lLab} seqPal={seqPal} palKey={catPal} labelSize={labelSize} labelScale={labelScale} selected={sel} onSelect={id=>{setSel(id);setHl(null);}} wScale={lW}/>)
+            :<LandscapeView nodes={tHidden?shown.filter(n=>!tHidden.has(n.id)):shown} refNodes={tCounts?shown:null} refWeightOf={tCounts?lWeight:null} clusters={clus.byId} w={w} h={graphH} weightOf={tWeight} mode={lMode} bandwidth={lBw} levels={lLev} shade={lShade} showNodes={lNodes} nLabels={lLab} seqPal={seqPal} palKey={catPal} labelSize={labelSize} labelScale={labelScale} selected={sel} onSelect={id=>{setSel(id);setHl(null);}} wScale={lW}/>)
           :net.nodes.length&&view==="matrix"
           ?<MatrixView net={net} clus={clus} w={w} h={graphH} value={linkWidth} order={mOrder} level={mLevel} seqPal={seqPal} palKey={catPal} labelSize={labelSize} selected={sel} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}
-              onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} linkShare={linkShare} backbone={backbone} fit={mFit}
+              onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} linkShare={linkShare} backbone={backbone} fit={mFit} hiddenIds={tHidden}
               valueLabel={linkWidth==="assoc"?"Association strength":linkWidth==="uniform"?(mLevel==="clusters"?"Number of links":"Link (present)"):analysis==="coupling"?"Shared references":analysis==="cocitation"?"Co-citations":analysis==="keywords"?"Co-occurrences":"Shared records"}/>
           :net.nodes.length
-          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={tSize||sizeVal} hiddenIds={tHidden} unc={uShow&&uRes&&uRes.key===uKey?uRes.map:null} colorOf={colorScale?colorScale.col:abScale?abScale.col:stabScale?stabScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres} linkStyle={linkStyle} linkWidth={linkWidth} linkShare={linkShare} backbone={backbone} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}/>)
+          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={tSize||sizeVal} hiddenIds={view==="map"?tHidden:null} unc={uShow&&uRes&&uRes.key===uKey?uRes.map:null} colorOf={colorScale?colorScale.col:abScale?abScale.col:stabScale?stabScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres} linkStyle={linkStyle} linkWidth={linkWidth} linkShare={linkShare} backbone={backbone} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}/>)
           :<div style={{color:C.textDim,padding:20}}>No nodes meet the thresholds.</div>}
       </div>
-      {view==="map"&&layout!=="d3"&&<div data-time style={{display:"flex",alignItems:"center",gap:10,marginTop:8,fontSize:11,color:C.textDim,flexWrap:"wrap"}}>
+      {(view==="matrix"||layout!=="d3")&&<div data-time style={{display:"flex",alignItems:"center",gap:10,marginTop:8,fontSize:11,color:C.textDim,flexWrap:"wrap"}}>
         <label style={{display:"flex",gap:6,alignItems:"center",color:C.text,cursor:"pointer"}}><input type="checkbox" checked={tOn} onChange={e=>{setTOn(e.target.checked);setTPlay(false);}} style={{accentColor:C.accent}}/>Time animation</label>
         {tOn&&<><button data-play onClick={()=>{if(!tPlay&&tYearEff>=yMaxAll)setTYear(yMinAll);setTPlay(p=>!p);}} style={{...btnStyle,padding:"3px 10px"}}>{tPlay?"⏸ Pause":"▶ Play"}</button>
           <input type="range" min={yMinAll} max={yMaxAll} step={1} value={tYearEff} onChange={e=>{setTPlay(false);setTYear(+e.target.value);}} style={{width:220,accentColor:C.accent}}/>
@@ -4957,7 +4975,7 @@ function NetworkPanel({records,hc}){
           <select value={tMode} onChange={e=>setTMode(e.target.value)} style={selStyle}><option value="cum">Cumulative (up to the year)</option><option value="win">Window (last years)</option></select>
           {tMode==="win"&&<select value={tWin} onChange={e=>setTWin(+e.target.value)} style={selStyle}>{[1,2,3,5,10].map(k=><option key={k} value={k}>{k} year{k>1?"s":""}</option>)}</select>}
           <select value={tSpeed} onChange={e=>setTSpeed(+e.target.value)} style={selStyle} title="Speed"><option value={1200}>Slow</option><option value={700}>Normal</option><option value={300}>Fast</option></select>
-          <span>{tHidden?`${net.nodes.length-tHidden.size} of ${net.nodes.length} nodes`:""}{sizeBy!=="docs"?" · node size follows the chosen metric, not time":""}</span></>}
+          <span>{tHidden?`${net.nodes.length-tHidden.size} of ${net.nodes.length} nodes`:""}{sizeBy!=="docs"&&view!=="matrix"?` · ${view==="map"?"node size":"weights"} follow the chosen metric, not time`:""}{view==="territories"?" · territory names use all years":""}{view==="landscape"?" · colour scale fixed at the final year":""}</span></>}
       </div>}
       {abScale&&view==="map"&&<div data-ab-legend style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:10.5,color:C.textDim,flexWrap:"wrap"}}>
         <span style={{color:C.text}}>B: {abScale.labB} ({abScale.NB})</span>
@@ -4994,13 +5012,15 @@ function NetworkPanel({records,hc}){
         {hasSliders&&slider("Repulsion",rep,setRep,0.1,5,0.1)}
         {layout==="fa2"&&slider("Gravity",grav,setGrav,0,0.5,0.01)}
         {layout==="vos"&&field("Normalization",<select value={norm} onChange={e=>setNorm(e.target.value)} style={selStyle}><option value="assoc">Association strength</option><option value="none">None</option></select>)}
-        {layout==="vos"&&field("Attraction",<select value={vosA} onChange={e=>{const v=+e.target.value;setVosA(v);if(vosR>=v)setVosR(v-1);}} style={selStyle}>{[-1,0,1,2].map(v=><option key={v} value={v}>{v}</option>)}</select>)}
-        {layout==="vos"&&field("Repulsion",<select value={vosR} onChange={e=>setVosR(+e.target.value)} style={selStyle}>{[-2,-1,0,1].filter(v=>v<vosA).map(v=><option key={v} value={v}>{v}</option>)}</select>)}
+        {layout==="vos"&&<div style={{display:"flex",gap:10}}>
+          {field("Attraction",<NumInput min={-9} max={10} step={1} value={vosA} onChange={e=>{const v=Math.min(10,Math.max(-9,Math.round(+e.target.value)));setVosA(v);if(vosR>=v)setVosR(v-1);}} style={numStyle} title="Whole number, greater than Repulsion. VOSviewer: typically −2 to 2, default 2"/>)}
+          {field("Repulsion",<NumInput min={-10} max={9} step={1} value={vosR} onChange={e=>{const v=Math.min(9,Math.max(-10,Math.round(+e.target.value)));if(v>=vosA)setVosA(v+1);setVosR(v);}} style={numStyle} title="Whole number, smaller than Attraction. VOSviewer: typically −2 to 2, default 1"/>)}</div>}
+        {layout==="vos"&&(vosA>2||vosR<-2)&&<div style={{fontSize:10,color:C.textDim,marginTop:-6}}>Outside the range VOSviewer gives as typical (−2 to 2): the map can become very tight or very even, and slower to compute.</div>}
         </>}
         <div style={grpT}>Clusters</div>
         <div style={{display:"flex",gap:10}}>
-        {field("Resolution",<input type="number" min={0.05} max={10} step={0.1} value={res} onChange={e=>setRes(Math.min(10,Math.max(0.05,+e.target.value||1)))} style={numStyle}/>)}
-        {field("Min. size",<input type="number" min={1} max={100} value={minCl} onChange={e=>setMinCl(Math.min(100,Math.max(1,Math.round(+e.target.value||1))))} style={numStyle}/>)}</div>
+        {field("Resolution",<NumInput min={0.05} max={10} step={0.1} value={res} onChange={e=>setRes(Math.min(10,Math.max(0.05,+e.target.value||1)))} style={numStyle}/>)}
+        {field("Min. size",<NumInput min={1} max={100} value={minCl} onChange={e=>setMinCl(Math.min(100,Math.max(1,Math.round(+e.target.value||1))))} style={numStyle}/>)}</div>
         {view==="territories"&&<><div style={grpT}>Territories</div>
           {field("Cluster names",<select value={tName} onChange={e=>setTName(e.target.value)} style={selStyle}><option value="distinctive">Characteristic keywords</option><option value="frequent">Most frequent keywords</option><option value="nodes">Largest nodes</option></select>)}
           {field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle}>{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}
@@ -5027,7 +5047,7 @@ function NetworkPanel({records,hc}){
           <option value="ab">Group A vs B (comparison)</option>
           {uRes&&uRes.key===uKey&&<option value="stab">Cluster stability (bootstrap)</option>}
           <option value="yMed">{analysis==="cocitation"?"Median year of citing records":"Median publication year"}</option>
-          <option value="yMean">{analysis==="cocitation"?"Mean year of citing records (VOSviewer)":"Mean publication year (VOSviewer)"}</option>
+          <option value="yMean">{analysis==="cocitation"?"Mean year of citing records":"Mean publication year"}</option>
           {analysis==="cocitation"&&effUnit==="article"&&<option value="yOwn">Publication year of the cited work</option>}
           {SNA_SIZE_OPTS.filter(([k])=>k!=="docs").map(([k,l])=><option key={k} value={"metric:"+k}>{l}</option>)}</select>)}
         {effColor==="ab"?null:effColor==="cluster"

@@ -1,4 +1,4 @@
-# BiblioScope 0.9997 – Instruktionsbok för studenter
+# BiblioScope 0.9998 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -113,6 +113,17 @@ Fliken *Networks* bygger ett nätverk i fem steg: välj analys, välj enhet, sä
 | **Keyword co-occurrence** (samförekomst av nyckelord) | de förekommer i samma publikation | antal publikationer |
 
 Bibliografisk koppling relaterar publikationer genom deras *källor* och passar för att kartlägga aktuella forskningsfronter. Co-citering relaterar *citerade verk* genom hur senare forskning använder dem tillsammans och passar för att kartlägga ett fälts intellektuella bas.
+
+**Samförfattarskap och självciteringar (0.9998).** Samförfattare delar alla referenser i sina gemensamma artiklar, så vid bibliografisk koppling ser två samförfattare starkt sammankopplade ut även om de aldrig citerat samma verk var för sig. Med *Bibliographic coupling* finns valet **Co-authorship** bredvid gränsvärdena:
+
+- *All links* (standard, som tidigare).
+- *Ignore records written by both* (bortse från poster som båda skrivit): författarna A och B kopplas bara av referenser som A citerar i en post utan B och B citerar i en post utan A. För organisationer och länder gäller samma regel för poster de delar.
+- *Only record pairs with no shared author* (strikt): en gemensam referens räknas bara när den citeras av två poster som inte har någon författare gemensam.
+- På dokumentnivå tar båda valen bort länkar mellan poster som har en gemensam författare.
+
+Med *Co-citation* kan valet **Self-citations** utesluta författarsjälvciteringar: en referens räknas inte för en citerande post när referensens förstaförfattare också är författare till posten. Raden ovanför kartan visar hur många som utelämnats.
+
+Författare jämförs på efternamn och första initial, utan accenter och skiljetecken ("Garfield, E", "GARFIELD E." och "Eugene Garfield" räknas som samma; "Nees Jan van Eck" och "van Eck NJ" också). Två olika personer med samma efternamn och initial behandlas därför som en.
 
 ### 5.2 Enhet (*Unit*)
 
@@ -269,6 +280,7 @@ Raden *Display* ändrar ritningen:
 - **Colour** (färg): skilda färger (som tidigare), *Clusters* (det visade flödet, behandlat som oriktat, klustrat som i *Networks*) eller *Year (as placed)* (året enheten placeras vid; Viridis eller den skala som valts i *Networks*).
 - **Links** (länkar): *Arrows* (pilar), *Tapered* (avsmalnande: bred vid den citerande enheten, smal vid den citerade) eller *Plain lines*; **Shape** (form): raka eller böjda.
 - **Min. citations per arrow** (minsta antal citeringar per pil): döljer pilar med färre citeringar; enheterna står kvar.
+- **Exclude author self-citations** (utan författarsjälvciteringar): utelämnar varje citering där den citerande och den citerade posten har minst en författare gemensam (jämförda som i avsnitt 5.1). En artikel av A och C som citerar en artikel av A och B bidrar då inte alls till flödet: varken A → B eller C → A och C → B. Citeringslistorna under nätverket följer samma val, och etiketten visar hur många citeringar som utelämnats.
 
 Håll muspekaren över en nod för att se poster, LCS, GCS, år (första–sista, median) och PageRank. Måttabellen har också LCS, GCS samt första, sista och medianår.
 
@@ -438,6 +450,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9997) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9998) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

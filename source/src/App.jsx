@@ -1668,7 +1668,7 @@ function HistCitePanel({hc,records}){const[view,setView]=useTabState("HistCitePa
 const affOf=useMemo(()=>{const a=new Map(),s=new Map();(records||[]).forEach((r,i)=>{a.set(i,recordUnitKeys(r,"affiliation"));s.set(i,recordUnitKeys(r,"affiliation_sub"));});return{a,s};},[records]);
 const getters=useMemo(()=>({authors:p=>p.au.slice(0,3),journals:p=>p.so?[p.so]:[],countries:p=>p.coNorm||[],institutions:p=>affOf.a.get(p.idx)||[],institutions_sub:p=>affOf.s.get(p.idx)||[]}),[affOf]);const[filterMode,setFilterMode]=useTabState("HistCitePanel.filterMode","lcs");const[topN,setTopN]=useTabState("HistCitePanel.topN",30);const[mpMethod,setMpMethod]=useTabState("HistCitePanel.mpMethod","global");const[keyK,setKeyK]=useTabState("HistCitePanel.keyK",1);const mp=useMemo(()=>mainPathAnalysis(hc.papers,hc.edges,{method:mpMethod,keyRoutes:keyK}),[hc,mpMethod,keyK]);const cm=useMemo(()=>computeCitationMetrics(hc.papers,hc.edges),[hc]);const cmMap=useMemo(()=>new Map(cm.map(x=>[x.idx,x])),[cm]);
 const[hcRes,setHcRes]=useTabState("HistCitePanel.hcRes",1);const[hcMinCl,setHcMinCl]=useTabState("HistCitePanel.hcMinCl",2);const[colorBy,setColorBy]=useTabState("HistCitePanel.colorBy","cluster");const[sizeBy,setSizeBy]=useTabState("HistCitePanel.sizeBy","lcs");const[edgeStyle,setEdgeStyle]=useTabState("HistCitePanel.edgeStyle","arrows");
-const[catPal]=useTabState("global.catPal","default");const[fRank,setFRank]=useTabState("HistCitePanel.fRank","records");const[fLayout,setFLayout]=useTabState("HistCitePanel.fLayout","force");const[fSize,setFSize]=useTabState("HistCitePanel.fSize","count");const[fColor,setFColor]=useTabState("HistCitePanel.fColor","palette");const[fEdge,setFEdge]=useTabState("HistCitePanel.fEdge","arrows");const[fShape,setFShape]=useTabState("HistCitePanel.fShape","straight");const[fMin,setFMin]=useTabState("HistCitePanel.fMin",1);const[fYear,setFYear]=useTabState("HistCitePanel.fYear","first");const[fSpan,setFSpan]=useTabState("HistCitePanel.fSpan",true);const[clFocus,setClFocus]=useState(null);
+const[catPal]=useTabState("global.catPal","default");const[fRank,setFRank]=useTabState("HistCitePanel.fRank","records");const[fLayout,setFLayout]=useTabState("HistCitePanel.fLayout","force");const[fSize,setFSize]=useTabState("HistCitePanel.fSize","count");const[fColor,setFColor]=useTabState("HistCitePanel.fColor","palette");const[fEdge,setFEdge]=useTabState("HistCitePanel.fEdge","arrows");const[fShape,setFShape]=useTabState("HistCitePanel.fShape","straight");const[fMin,setFMin]=useTabState("HistCitePanel.fMin",1);const[fYear,setFYear]=useTabState("HistCitePanel.fYear","first");const[fSelf,setFSelf]=useTabState("HistCitePanel.fSelf",false);const[fSpan,setFSpan]=useTabState("HistCitePanel.fSpan",true);const[clFocus,setClFocus]=useState(null);
 const hcClus=useMemo(()=>{const links=hc.edges.filter(e=>e.source!==e.target).map(e=>({source:e.source,target:e.target,w:1}));return clusterNetwork({nodes:hc.papers.map(p=>({id:p.idx,count:p.lcs+1})),links,layoutLinks:links},{resolution:hcRes,minSize:hcMinCl});},[hc,hcRes,hcMinCl]);
 useEffect(()=>{setClFocus(null);},[hcClus]);
 const HC_MEASURES=useMemo(()=>({gcs:{l:"GCS",f:p=>p.gcs},lcs:{l:"LCS",f:p=>p.lcs},linkage:{l:"LCS + LCR",f:p=>p.lcs+p.lcr},pagerank:{l:"PageRank",f:p=>cmMap.get(p.idx)?.pagerank||0,d:5},authority:{l:"Authority",f:p=>cmMap.get(p.idx)?.authority||0,d:3},spc:{l:"SPC",f:p=>mp.nodeSPC.get(p.idx)||0}}),[cmMap,mp]);
@@ -1681,7 +1681,9 @@ const sizeOf=useMemo(()=>sizeBy==="lcs"?null:HC_MEASURES[sizeBy].f,[sizeBy,HC_ME
 const fmtM=(m,v)=>m.d?v.toFixed(m.d):v>=1e6?v.toExponential(2):Math.round(v*100)/100;
 const info=useCallback(p=>{const c=clusterOf(p.idx);return`${c>=0?`Cluster ${c+1}`:"No cluster"} · ${rankM.l}: ${fmtM(rankM,rankM.f(p))}`;},[clusterOf,rankM]);
 const clSummary=useMemo(()=>clusterSummaries(hc,records||[],hcClus,rankM.f),[hc,records,hcClus,rankM]);const maxN=Math.min(hc.papers.length,200);const mainArcs=useMemo(()=>new Set(mp.arcs.map(a=>a.to+">"+a.from)),[mp]);const fN=Math.min(topN,100);const fOpt=useMemo(()=>({rankBy:fRank,mainArcs}),[fRank,mainArcs]);
-const flows=useMemo(()=>view==="papers"?null:buildAggregateFlow(hc.papers,hc.edges,getters[view],fN,fOpt),[view,hc,fN,getters,fOpt]);const EMPTYF={nodes:[],links:[]};const authorFlow=view==="authors"?flows:EMPTYF,journalFlow=view==="journals"?flows:EMPTYF,countryFlow=view==="countries"?flows:EMPTYF,instFlow=view==="institutions"?flows:EMPTYF,instSubFlow=view==="institutions_sub"?flows:EMPTYF;const recsWithRefs=hc.papers.filter(p=>p.ncr>0).length;
+const paperAk=useMemo(()=>new Map(hc.papers.map(p=>[p.idx,authorKeySet(p.au)])),[hc]);
+const flowEdges=useMemo(()=>fSelf?hc.edges.filter(e=>!sharesAuthor(paperAk.get(e.source)||new Set(),paperAk.get(e.target)||new Set())):hc.edges,[fSelf,hc,paperAk]);
+const flows=useMemo(()=>view==="papers"?null:buildAggregateFlow(hc.papers,flowEdges,getters[view],fN,fOpt),[view,hc,flowEdges,fN,getters,fOpt]);const EMPTYF={nodes:[],links:[]};const authorFlow=view==="authors"?flows:EMPTYF,journalFlow=view==="journals"?flows:EMPTYF,countryFlow=view==="countries"?flows:EMPTYF,instFlow=view==="institutions"?flows:EMPTYF,instSubFlow=view==="institutions_sub"?flows:EMPTYF;const recsWithRefs=hc.papers.filter(p=>p.ncr>0).length;
   return(<div style={{display:"flex",flexDirection:"column",gap:24}}><div style={{display:"flex",gap:12,flexWrap:"wrap"}}>{[{l:"Local Citations",v:hc.totalLCS,s:`${hc.papersWithLCS} cited locally`,c:C.accent},{l:"Local References",v:hc.totalLCR,s:`${hc.papersWithLCR} referencing locally`,c:C.teal},{l:"Citation Edges",v:hc.edges.length,s:"directed links",c:C.purple},{l:"Papers w/ Refs",v:recsWithRefs,s:`of ${hc.papers.length} total`,c:C.blue}].map((s,i)=>(<div key={i} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:10,padding:"14px 20px",flex:1,minWidth:140}}><div style={{fontSize:10,color:C.textDim,textTransform:"uppercase",letterSpacing:1.5,fontFamily:mono,marginBottom:4}}>{s.l}</div><div style={{fontSize:24,fontWeight:700,color:s.c,fontFamily:"Georgia,'Times New Roman',serif"}}>{s.v}</div><div style={{fontSize:10,color:C.textDim,marginTop:2}}>{s.s}</div></div>))}</div>
     <Card><div style={{display:"flex",alignItems:"center",gap:16,marginBottom:20,flexWrap:"wrap"}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono,textTransform:"uppercase",letterSpacing:1.5}}>View</span><div style={{display:"flex",gap:6}}>{[{id:"papers",l:"📄 Papers"},{id:"authors",l:"👤 Authors"},{id:"journals",l:"📚 Journals"},{id:"countries",l:"🌍 Countries"},{id:"institutions",l:"🏛️ Institutions"},{id:"institutions_sub",l:"🏢 Institutions with Subdivision"}].map(v=><PillBtn key={v.id} active={view===v.id} onClick={()=>setView(v.id)}>{v.l}</PillBtn>)}</div></div>
       {view==="papers"&&<div style={{display:"flex",alignItems:"center",gap:16,marginBottom:16,flexWrap:"wrap"}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono,textTransform:"uppercase",letterSpacing:1.5}}>Filter</span><div style={{display:"flex",gap:6}}>{[{id:"gcs",l:"Top GCS"},{id:"lcs",l:"Top LCS"},{id:"linkage",l:"Top Linked"},{id:"pagerank",l:"Top PageRank"},{id:"authority",l:"Top Authority"},{id:"spc",l:"Top SPC"},{id:"mainpath",l:"Main path"}].map(f=><PillBtn key={f.id} active={filterMode===f.id} onClick={()=>setFilterMode(f.id)}>{f.l}</PillBtn>)}</div>{filterMode!=="mainpath"&&<div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>N =</span><input type="range" min={5} max={maxN} value={topN} onChange={e=>setTopN(+e.target.value)} style={{width:120,accentColor:C.accent}}/><span style={{fontSize:13,color:C.accent,fontWeight:700,fontFamily:mono,minWidth:30}}>{topN}</span></div>}{filterMode==="mainpath"&&<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>Search</span><select value={mpMethod} onChange={e=>setMpMethod(e.target.value)} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"5px 8px",fontSize:12,fontFamily:"inherit"}}><option value="global">Global (largest total SPC)</option><option value="local">Local forward (from the sources)</option><option value="key">Key-route (top SPC arcs)</option></select>{mpMethod==="key"&&<><span style={{fontSize:11,color:C.textDim,fontFamily:mono}}>Key routes</span><input type="number" min={1} max={20} value={keyK} onChange={e=>setKeyK(Math.min(20,Math.max(1,Math.round(+e.target.value||1))))} style={{width:56,background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"5px 8px",fontSize:12}}/></>}</div>}</div>}
@@ -1698,6 +1700,7 @@ const flows=useMemo(()=>view==="papers"?null:buildAggregateFlow(hc.papers,hc.edg
           <label style={lab}>Colour<select value={fColor} onChange={e=>setFColor(e.target.value)} style={sel}><option value="palette">Distinct colours</option><option value="cluster">Clusters</option><option value="year">Year (as placed)</option></select></label>
           <label style={lab}>Links<select value={fEdge} onChange={e=>setFEdge(e.target.value)} style={sel}><option value="arrows">Arrows</option><option value="tapered">Tapered</option><option value="plain">Plain lines</option></select></label>
           <label style={lab}>Shape<select value={fShape} onChange={e=>setFShape(e.target.value)} style={sel}><option value="straight">Straight</option><option value="curved">Curved</option></select></label>
+          <label style={{...lab,cursor:"pointer"}} title="Leave out every citation where the citing and the cited record share at least one author (author self-citation). A paper by A and C citing a paper by A and B then adds nothing, not even C → B."><input type="checkbox" checked={fSelf} onChange={e=>setFSelf(e.target.checked)} style={{accentColor:C.accent}}/>Exclude author self-citations{fSelf?` (${(hc.edges.length-flowEdges.length).toLocaleString("en")} of ${hc.edges.length.toLocaleString("en")} left out)`:""}</label>
           <label style={lab} title="Hide arrows that carry fewer citations">Min. citations per arrow<input type="number" min={1} max={maxF} value={Math.min(fMin,maxF)} onChange={e=>setFMin(Math.max(1,Math.round(+e.target.value||1)))} style={{...sel,width:56}}/></label>
         </div></>;})()}
       {view==="papers"&&<div style={{display:"flex",alignItems:"center",gap:14,marginBottom:16,flexWrap:"wrap",fontSize:11,color:C.textDim}}>
@@ -1724,7 +1727,7 @@ const flows=useMemo(()=>view==="papers"?null:buildAggregateFlow(hc.papers,hc.edg
       {view==="institutions_sub"&&<FlowNetwork network={instSubFlow} label="institution" selected={selEnt} onSelect={setSelEnt} yearBy={fYear} span={fSpan} layout={fLayout} sizeBy={fSize} colorBy={fColor} edgeStyle={fEdge} linkShape={fShape} minFlow={Math.min(fMin,Math.max(1,...(flows?flows.links.map(l=>l.value):[1])))} palKey={catPal}/>}
       {recView&&<RecordOverlay view={recView} setView={setRecView} records={records||[]} hc={hc}/>}
       {view!=="papers"&&<FlowMetricsTable network={{authors:authorFlow,journals:journalFlow,countries:countryFlow,institutions:instFlow,institutions_sub:instSubFlow}[view]} label={{authors:"author",journals:"journal",countries:"country",institutions:"institution",institutions_sub:"institution"}[view]} sel={selEnt} onSelect={setSelEnt}/>}
-      {view!=="papers"&&selEnt&&<FlowCitationTable sel={selEnt} getEntities={getters[view]} papers={hc.papers} edges={hc.edges} records={records||[]} hc={hc} onOpenRecord={i=>setRecView({idx:i})}
+      {view!=="papers"&&selEnt&&<FlowCitationTable sel={selEnt} getEntities={getters[view]} papers={hc.papers} edges={flowEdges} records={records||[]} hc={hc} onOpenRecord={i=>setRecView({idx:i})}
         label={{authors:"author",journals:"journal",countries:"country",institutions:"institution",institutions_sub:"institution"}[view]}/>}
     </Card></div>);
 }
@@ -3096,7 +3099,24 @@ function recordUnitKeys(r,unit){
 const nvArticleLabel=r=>`${((r.au&&r.au[0])||"?").split(",")[0]} ${r.py||"n.d."}`;
 const nvRefKey=ref=>ref.localIdx!=null?`local:${ref.localIdx}`:(ref.doi?`doi:${ref.doi}`:ref.rawKey);
 
-function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,maxNodes}){
+// Author identity for self-citation and co-authorship checks (0.9998): surname + first initial, without accents or
+// punctuation. Handles "Garfield, E", "Garfield E", "GARFIELD E.", "Garfield, Eugene" and "Eugene Garfield".
+function selfAuthorKey(name){
+  let s=String(name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();if(!s)return"";
+  let sur,giv;
+  if(s.includes(",")){[sur,giv]=s.split(/,(.*)/s);}
+  else{const t=s.split(/\s+/);const last=t[t.length-1].replace(/\./g,"");
+    if(t.length>1&&/^[A-Z]{1,4}$/.test(last)){sur=t.slice(0,-1).join(" ");giv=last;}          // "Garfield E", "van Eck NJ"
+    else if(t.length>1){const pi=t.findIndex((x,k)=>k>0&&/^(van|von|de|der|den|del|della|di|da|du|la|le|ten|ter|dos|das)$/.test(x));
+      sur=pi>0?t.slice(pi).join(" "):t[t.length-1];giv=t[0];}                                   // "Eugene Garfield", "Nees Jan van Eck"
+    else{sur=s;giv="";}}
+  const k=sur.toLowerCase().replace(/[^a-z]/g,"");const i=(giv||"").replace(/[^A-Za-z]/g,"").charAt(0).toLowerCase();
+  return k?k+(i?"_"+i:""):"";
+}
+function authorKeySet(list){const s=new Set();for(const a of list||[]){const k=selfAuthorKey(a);if(k)s.add(k);}return s;}
+function sharesAuthor(a,b){for(const k of a)if(b.has(k))return true;return false;}
+function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,maxNodes,coauth="keep"}){
+  const aks=coauth!=="keep"?records.map(r=>authorKeySet(r.au)):null;let dropped=0;
   const nodes=new Map();          // key → {docs:Set<record idx>, cites, label}
   const addNode=(key,label,idx,cites)=>{
     let n=nodes.get(key);if(!n){n={docs:new Set(),cites:0,label:label||key};nodes.set(key,n);}
@@ -3114,7 +3134,9 @@ function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,
       const cites=(unit==="article"&&ref.localIdx!=null&&records[ref.localIdx])?records[ref.localIdx].tc||0:0;
       let n=nodes.get(g);
       if(!n){n={docs:new Set(),cites:0,ref:unit==="article"?ref:null,label:unit==="article"?(ref.display||g):canon.label(g),own:unit==="article"?(+ref.year||(ref.localIdx!=null&&records[ref.localIdx]?+records[ref.localIdx].py:0)||0):0};nodes.set(g,n);}
-      for(const c of ref.citers){n.docs.add(c);if(!citerGroups.has(c))citerGroups.set(c,new Set());citerGroups.get(c).add(g);}
+      const rk=aks?selfAuthorKey(ref.author):"";
+      for(const c of ref.citers){if(rk&&aks[c].has(rk)){dropped++;continue;}   // author self-citation: the cited first author is an author of the citing record
+        n.docs.add(c);if(!citerGroups.has(c))citerGroups.set(c,new Set());citerGroups.get(c).add(g);}
       n.cites=Math.max(n.cites,cites);
     }
     pairsFn=keep=>{const m=new Map();
@@ -3138,8 +3160,22 @@ function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,
       nodes.set(k,{docs:recs,cites,label:unit==="article"?nvArticleLabel(records[+k]):k});
     }
     pairsFn=keep=>{const m=new Map();
-      for(const list0 of refToEnt.values()){const list=list0.filter(k=>keep.has(k));
-        for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const k=list[i]<list[j]?list[i]+"\0"+list[j]:list[j]+"\0"+list[i];m.set(k,(m.get(k)||0)+1);}}
+      if(coauth==="keep"){
+        for(const list0 of refToEnt.values()){const list=list0.filter(k=>keep.has(k));
+          for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const k=list[i]<list[j]?list[i]+"\0"+list[j]:list[j]+"\0"+list[i];m.set(k,(m.get(k)||0)+1);}}
+        return m;}
+      // co-authorship handled (0.9998): a shared reference r links A and B only through a pair of records (p of A, q of B)
+      // that both cite r, where p is not B's and q is not A's ("both"), and in "strict" mode p and q share no author.
+      // For documents, both modes drop links between records that share an author.
+      const entsOf=records.map((r,i)=>(unit==="article"?[String(i)]:recordUnitKeys(r,unit)).filter(k=>keep.has(k)));
+      const citersOf=new Map();for(const ref of citedRefs){const k=nvRefKey(ref);if(!citersOf.has(k))citersOf.set(k,new Set());for(const c of ref.citers)citersOf.get(k).add(c);}
+      const strict=coauth==="strict"||unit==="article";let lost=new Set();
+      for(const cs of citersOf.values()){const arr=[...cs].filter(i=>entsOf[i]&&entsOf[i].length);if(arr.length<1)continue;const got=new Set();
+        for(let x=0;x<arr.length;x++)for(let y=x;y<arr.length;y++){const p=arr[x],q=arr[y];
+          if(strict&&(p===q||sharesAuthor(aks[p],aks[q])))continue;
+          const Ep=entsOf[p],Eq=entsOf[q];
+          for(const a of Ep)for(const b of Eq){if(a===b)continue;if(!strict&&(Eq.includes(a)||Ep.includes(b)))continue;const k=a<b?a+"\0"+b:b+"\0"+a;got.add(k);}}
+        for(const k of got)m.set(k,(m.get(k)||0)+1);}
       return m;};
   }
   else if(analysis==="coauthorship"&&(unit==="article"||unit==="journal")){
@@ -3187,7 +3223,7 @@ function buildAnalysisNetwork({records,citedRefs,analysis,unit,minDocs,minCites,
     links:edges.map(([k,w])=>{const[a,b]=k.split("\0");return{source:idOf.get(a),target:idOf.get(b),value:1+5*w/maxW,w};}),
     layoutLinks:allEdges.map(([k,w])=>{const[a,b]=k.split("\0");return{source:idOf.get(a),target:idOf.get(b),w};}),
   };
-  return{network,candidates:all.length,total:passing.length,shown:kept.length,edges:edges.length,allEdges:allEdges.length};
+  return{network,candidates:all.length,total:passing.length,shown:kept.length,edges:edges.length,allEdges:allEdges.length,selfDropped:dropped};
 }
 
 /* ═══ LAYOUTS (0.6) ═══
@@ -3361,7 +3397,7 @@ function layoutStress(N,E,opt={}){
    the Louvain method (local moving + aggregation), several random starts. Clusters smaller than the
    minimum size are merged into the cluster they are most strongly linked to; isolated nodes stay unclustered. */
 const CLUSTER_PAL=["#e15759","#59a14f","#4e79a7","#edc948","#b07aa1","#76b7b2","#f28e2b","#9c755f","#ff9da7","#86bc86","#a0cbe8","#d4a6c8","#bab0ac","#8cd17d"];
-const BS_VERSION="0.9997";   // shown in reports; keep in step with the header and package.json
+const BS_VERSION="0.9998";   // shown in reports; keep in step with the header and package.json
 /* Colour palettes (0.999). Categorical ones for clusters; the colour-blind safe ones do not repeat:
    clusters beyond the palette are grey. Okabe & Ito 2008; Tol 2021 (personal.sron.nl/~pault); ColorBrewer (Brewer). */
 const CAT_PALETTES={
@@ -4664,7 +4700,8 @@ function NetworkPanel({records,hc}){
   const[linkShare,setLinkShare]=useTabState("NetworkPanel.linkShare",1);  // share of the links drawn (strongest first)
   const[backbone,setBackbone]=useTabState("NetworkPanel.backbone",0);     // 0 = off, k = the k strongest links per node
   const[hl,setHl]=useState(null);           // node whose neighbours are highlighted
-  const[view,setView]=useTabState("NetworkPanel.view","map");          // map | matrix
+  const[view,setView]=useTabState("NetworkPanel.view","map");
+  const[coauth,setCoauth]=useTabState("NetworkPanel.coauth","keep");     // co-authorship / self-citations: keep | both | strict          // map | matrix
   const[mOrder,setMOrder]=useTabState("NetworkPanel.mOrder","cluster"); // matrix order: cluster | degree | name | year
   const[mLevel,setMLevel]=useTabState("NetworkPanel.mLevel","nodes");   // matrix rows: nodes | clusters
   const[mFit,setMFit]=useTabState("NetworkPanel.mFit",true);
@@ -4702,7 +4739,8 @@ function NetworkPanel({records,hc}){
   const meta=NET_ANALYSES.find(a=>a.id===analysis)||NET_ANALYSES[0];
   const effUnit=meta.units.includes(unit)?unit:meta.units[0];
   const prepared=useMemo(()=>{const canon=canonicalizeAuthors(records).records;return{records:canon,citedRefs:buildCitedRefsList(canon)};},[records]);
-  const result=useMemo(()=>buildAnalysisNetwork({...prepared,analysis,unit:effUnit,minDocs,minCites,maxNodes}),[prepared,analysis,effUnit,minDocs,minCites,maxNodes]);
+  const coEff=analysis==="coupling"?coauth:analysis==="cocitation"?(coauth==="keep"?"keep":"both"):"keep";
+  const result=useMemo(()=>buildAnalysisNetwork({...prepared,analysis,unit:effUnit,minDocs,minCites,maxNodes,coauth:coEff}),[prepared,analysis,effUnit,minDocs,minCites,maxNodes,coEff]);
   const filt=useMemo(()=>filterComponents(result.network,comp),[result,comp]);
   const net=filt.network;
   const laid=useMemo(()=>layout==="d3"?null:layoutNetwork(net,layout,{attr,rep,grav,vosA,vosR,norm,stressWeighted:stressW,stressAlpha:stressA,stressIters:stressI}),[net,layout,attr,rep,grav,vosA,vosR,norm,stressW,stressA,stressI]);
@@ -4787,10 +4825,16 @@ function NetworkPanel({records,hc}){
         {field("Min. documents",<input type="number" min={1} value={minDocs} onChange={e=>setMinDocs(Math.max(1,+e.target.value||1))} style={numStyle}/>)}
         {field("Min. citations",<input type="number" min={0} value={minCites} onChange={e=>setMinCites(Math.max(0,+e.target.value||0))} style={numStyle}/>)}
         {field("Max. nodes",<input type="number" min={10} max={500} value={maxNodes} onChange={e=>setMaxNodes(Math.min(500,Math.max(10,+e.target.value||150)))} style={numStyle}/>)}
+        {analysis==="coupling"&&field("Co-authorship",<select value={coauth} onChange={e=>setCoauth(e.target.value)} style={selStyle} title="Shared references that come from co-authored work inflate coupling: two co-authors share all references of their joint papers">
+          <option value="keep">All links (as before)</option>
+          <option value="both">{effUnit==="article"?"Ignore records with a shared author":"Ignore records written by both"}</option>
+          <option value="strict">{effUnit==="article"?"Ignore records with a shared author":"Only record pairs with no shared author"}</option></select>)}
+        {analysis==="cocitation"&&field("Self-citations",<select value={coauth==="keep"?"keep":"both"} onChange={e=>setCoauth(e.target.value)} style={selStyle} title="A reference is a self-citation when its first author is also an author of the citing record">
+          <option value="keep">Include (as before)</option><option value="both">Exclude author self-citations</option></select>)}
         <div role="group" aria-label="View" style={{display:"flex",flexDirection:"column",gap:4,fontSize:10,color:C.textDim,letterSpacing:1,textTransform:"uppercase"}}>View<div style={{display:"flex",gap:6}}>{[["map","Map"],["landscape","Landscape"],["territories","Territories"],["matrix","Matrix"]].map(([k,l])=><PillBtn key={k} active={view===k} onClick={()=>setView(k)}>{l}</PillBtn>)}</div></div>
       </div>
       <div style={{fontSize:11,color:C.textDim,marginBottom:6}}>
-        {result.total} of {result.candidates} nodes meet the thresholds · {result.shown} selected ({filt.info.components} connected component{filt.info.components===1?"":"s"}, largest {filt.info.main} nodes; {filt.info.isolates} without links) · showing {net.nodes.length} nodes and {net.links.length} links{(net.layoutLinks||[]).length>net.links.length?` (the layout uses all ${(net.layoutLinks||[]).length})`:""}
+        {analysis==="cocitation"&&coEff!=="keep"?`${result.selfDropped.toLocaleString("en")} self-citations left out · `:""}{analysis==="coupling"&&coEff!=="keep"?(effUnit==="article"||coEff==="strict"?"links between records with a shared author left out · ":"references from records written by both left out · "):""}{result.total} of {result.candidates} nodes meet the thresholds · {result.shown} selected ({filt.info.components} connected component{filt.info.components===1?"":"s"}, largest {filt.info.main} nodes; {filt.info.isolates} without links) · showing {net.nodes.length} nodes and {net.links.length} links{(net.layoutLinks||[]).length>net.links.length?` (the layout uses all ${(net.layoutLinks||[]).length})`:""}
       </div>
       <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 270px",gap:18,alignItems:"start"}}>
       <div>

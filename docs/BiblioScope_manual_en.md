@@ -1,4 +1,4 @@
-# BiblioScope 0.9997 – Student Manual
+# BiblioScope 0.9998 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -112,6 +112,17 @@ The *Networks* tab builds a network in five steps: choose an analysis, choose a 
 | **Keyword co-occurrence** | they occur in the same publication | number of publications |
 
 Bibliographic coupling relates publications by their *sources* and is good for mapping current research fronts. Co-citation relates *cited works* by how later research uses them together and is good for mapping a field's intellectual base.
+
+**Co-authorship and self-citations (0.9998).** Co-authors share all the references of their joint papers, so in bibliographic coupling two co-authors look strongly related even if they never cited the same work separately. With *Bibliographic coupling*, the setting **Co-authorship** next to the thresholds offers:
+
+- *All links* (default, as before).
+- *Ignore records written by both*: authors A and B are coupled only by references that A cites in a record without B and B cites in a record without A. For organisations and countries the same rule applies to records they share.
+- *Only record pairs with no shared author* (strict): a shared reference counts only when it is cited by two records that have no author in common.
+- At document level, both choices remove links between records that share an author.
+
+With *Co-citation*, the setting **Self-citations** can exclude author self-citations: a reference is left out for a citing record when its first author is also an author of that record. The line above the map tells how many were left out.
+
+Authors are matched on surname and first initial, without accents and punctuation ("Garfield, E", "GARFIELD E." and "Eugene Garfield" are the same; "Nees Jan van Eck" and "van Eck NJ" too). Two different people with the same surname and initial are therefore treated as one.
 
 ### 5.2 Unit
 
@@ -268,6 +279,7 @@ The row *Display* changes the drawing:
 - **Colour**: distinct colours (as before), *Clusters* (the flow shown, treated as undirected, clustered as in *Networks*) or *Year (as placed)* (Viridis or the scale chosen in *Networks*).
 - **Links**: *Arrows*, *Tapered* (wide at the citing unit, narrow at the cited) or *Plain lines*; **Shape**: straight or curved.
 - **Min. citations per arrow**: hides arrows that carry fewer citations; the units stay.
+- **Exclude author self-citations**: leaves out every citation where the citing and the cited record share at least one author (matched as in section 5.1). A paper by A and C citing a paper by A and B then adds nothing to the flow: neither A → B nor C → A or C → B. The citation lists under the network follow the same choice, and the label tells how many citations were left out.
 
 Hover a node for its records, LCS, GCS, years (first–last, median) and PageRank. The metrics table also has LCS, GCS and first, last and median year.
 
@@ -437,6 +449,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9997) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9998) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

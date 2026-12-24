@@ -1,5 +1,18 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.9998 (2026-12-24)
+
+**Networks**
+- Bibliografisk koppling: *Co-authorship* – alla länkar, bortse från poster som båda skrivit, eller bara postpar utan gemensam författare. På dokumentnivå tas länkar mellan poster med gemensam författare bort.
+- Co-citering: *Self-citations* – utesluta författarsjälvciteringar.
+
+**Historiograph**
+- Citeringsflöden: *Exclude author self-citations* tar bort citeringar mellan poster som har en gemensam författare.
+
+**Att göra**
+- [ ] Självciteringar även i artikelhistoriografen (LCS, huvudstig) och i Indicators.
+- [ ] Författaridentitet via ORCID när det finns, i stället för efternamn + initial.
+
 ## Version 0.9997 (2026-12-24)
 
 **Networks**

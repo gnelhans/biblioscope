@@ -1,8 +1,8 @@
-# BiblioScope 0.9997 – teknisk dokumentation
+# BiblioScope 0.9998 – teknisk dokumentation
 
 Datum: 2026-12-24. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.9997 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.9998 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -353,6 +353,18 @@ Ghoniem, M., Fekete, J.-D., & Castagliola, P. (2004). A comparison of the readab
 **Export.** SVG:n serialiseras (utan hjälptexten), ritas på en canvas i dubbel upplösning och sparas som PNG.
 
 **Test (0.9997).** Regressionsskriptet gav samma utdata som 0.9996. WoS, koppling på dokumentnivå (stress): 143 celler, 188 gränssegment, 6 namn utan överlapp, bl.a. *Historiography / HistCite / SCIENCE* och *health care / MEDICINE / CANCER*. Co-citering av författare: 150 celler, 241 gränssegment; med det tidigare tf-idf-måttet blev *bibliometric analysis* förstanamn i tre av sex kluster, med det nya måttet har alla sex olika förstanamn. VOS-layout: koppling 1 överlapp mellan två namn (ett litet kluster utan ledig plats), co-citering 0. Klick på cell öppnar nodrutan; PNG 2,2 MB. Inga JavaScript-fel.
+
+## 6v. Samförfattarskap och självciteringar (0.9998)
+
+**Författaridentitet.** `selfAuthorKey(namn)`: efternamn + första initial, gemener, utan diakriter och skiljetecken. Med komma: efternamn före kommat. Utan komma: sista token som initialer (1–4 versaler) → efternamn är resten ("Garfield E", "van Eck NJ"); annars förnamn först, med efternamnet från första namnpartikeln (van, von, de, der, den, del, della, di, da, du, la, le, ten, ter, dos, das) eller sista token ("Eugene Garfield", "Nees Jan van Eck"). Den befintliga `authorKey` (alla initialer, för gruppering av namnvarianter) är oförändrad.
+
+**Bibliografisk koppling** (`buildAnalysisNetwork`, `coauth`). `keep`: som tidigare (antal distinkta referenser i unionen av enheternas poster). `both` och `strict`: för varje referens r och varje par av poster (p, q) som båda citerar r räknas enhetsparet (a, b) med a ∈ enheter(p), b ∈ enheter(q), a ≠ b; i `both` krävs att b inte är en enhet i p och a inte en enhet i q (ekvivalent med referenser(A utan poster med B) ∩ referenser(B utan poster med A)); i `strict` krävs att p ≠ q och att p och q saknar gemensam författare. Vikten är antalet distinkta referenser med minst ett godkänt par. På dokumentnivå används `strict` för båda valen.
+
+**Co-citering.** Med självciteringar uteslutna räknas inte paret (citerande post c, referens r) när `selfAuthorKey` för r:s förstaförfattare finns bland c:s författare. Gäller alla enheter (dokument, författare, tidskrift). Antalet utelämnade par visas.
+
+**Citeringsflöden i Historiograph.** `fSelf`: kanter (citerande → citerad post) där posterna delar en författare tas bort innan flödet byggs (`buildAggregateFlow`) och innan citeringslistan visas (`FlowCitationTable`). Huvudstigen beräknas fortfarande på alla citeringar; med *Main path* används huvudstigens kanter som finns kvar efter filtret.
+
+**Test (0.9998).** Konstruerad WoS-fil med 8 poster (A+B med fem egna referenser, A, B och C ensamma, självcitering, lokal citering mellan A+C och A+B). Koppling, författare: Alpha–Beta 6 (alla länkar) → 1 (båda lägena), Alpha–Gamma 3 → 2; dokumentnivå: länkar mellan poster med gemensam författare borta (t.ex. Alpha 2015–Alpha 2021), Alpha 2021–Beta 2021 kvar. Co-citering, författare: 2 självciteringar utelämnade, Alpha A–Delta D 2 → 1. Flöde, författare: A→B, C→A, C→B → inga pilar (1 av 1 citering utelämnad). Namnnycklar: 14 skrivsätt gav väntade nycklar. Verkliga data (WoS + Scopus + OpenAlex, 568 poster): koppling på författarnivå 6 874 → 6 678 (båda) → 6 376 länkar (strikt), ca 2,7 s per omräkning; co-citering 686 självciteringar utelämnade; författarflöde 101 av 604 citeringar utelämnade. Regressionsskriptet gav samma utdata som 0.9997. Inga JavaScript-fel.
 
 ## 6b. Klustring (0.8)
 

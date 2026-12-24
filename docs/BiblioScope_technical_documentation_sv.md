@@ -1,8 +1,8 @@
-# BiblioScope 0.9996 – teknisk dokumentation
+# BiblioScope 0.9997 – teknisk dokumentation
 
 Datum: 2026-12-24. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.9996 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.9997 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -341,6 +341,18 @@ Ghoniem, M., Fekete, J.-D., & Castagliola, P. (2004). A comparison of the readab
 **Citeringsflöden: år och spann.** `buildAggregateFlow` lägger till `yMax` (sista publiceringsår). `FlowNetwork` får `yearBy` (`first` | `median`, standard `first`) och `span` (standard på). I *By year* placeras och färgas enheten efter det valda året; med spann omfattar årsskalan alla enheters första till sista år, och en kapsel (bredd 1,4 × nodradien, minst 8 px) ritas bakom noden från första till sista år. Enheter med bara ett år får ingen kapsel. Måttabellen har kolumnerna *First year* och *Last year*.
 
 **Test (0.9996).** Regressionsskriptet gav samma utdata som 0.9995 (skriptet väljer layout uttryckligen). Nya standardval: layout `stress`, 1 500 av 1 500 länkar böjda, etikettskalning på. Landskap (WoS, co-citering av författare, 150 noder): bild, 12 höjdkurvor, 25 etiketter, 150 klickbara noder; klusterläge och kärnbredd 12 % omräknade på ca 0,3 s; 0 och 20 kurvor; alla etiketter som får plats 121; klick på etikett öppnar nodrutan; PNG 1,75 MB. Nyckelord, 400 noder: omräkning ca 0,15 s. Citeringsflöde, tidskrifter, Top LCS, *By year*: 17 kapslar för de 17 tidskrifter som har mer än ett år, korrelation mellan y-läge och första år 0,995, medianår 0,994. Inga JavaScript-fel.
+
+## 6u. Territorievy (0.9997)
+
+**Geometri.** `TerritoryView` använder `shown` och samma koordinater som kartan. `d3.Delaunay.from(punkter).voronoi()` ger cellerna (identiska punkter förskjuts en bråkdel av en pixel). Cellerna klipps med en `clipPath` av cirklar med radien *Reach* · sc runt varje nod; ytterkanten ritas som unionen av cirklar med 1,2 px större radie under cellerna. Gränser: för varje Delaunay-kant mellan två noder i olika kluster ritas Voronoi-kanten mellan de två trianglarnas omskrivna cirklars medelpunkter.
+
+**Namn.** `territoryNames`: posterna bakom klustrets noder (`info.docIdx`; i co-citering de citerande posterna) och deras nyckelord (DE och ID, gemener, vanligaste skrivformen visas). *Characteristic*: poäng n · log((n/S) / ((df − n + 1)/(N − S + 1))), där n = antal av klustrets S poster med nyckelordet, df = antal av alla N poster bakom någon nod; bara positiva poäng; minst 2 förekomster när S ≥ 4. Klustren behandlas i storleksordning, och om ett klusters bästa nyckelord redan är förstanamn för ett större kluster flyttas det första oanvända fram. *Frequent*: n. *Nodes*: de tre största noderna.
+
+**Placering.** Klustrets största sammanhängande del (celler som gränsar till varandra i Delaunay-trianguleringen och har samma kluster, viktad med √vikt). Namnet placeras vid den medlem som ligger närmast delens viktade tyngdpunkt; om rutan överlappar ett tidigare placerat namn prövas övriga medlemmar i avståndsordning. Större kluster placeras först. Teckenstorlek 13 + 11 · √(klusterstorlek / största klusterstorlek) px, raderna två och tre 0,8 ×.
+
+**Export.** SVG:n serialiseras (utan hjälptexten), ritas på en canvas i dubbel upplösning och sparas som PNG.
+
+**Test (0.9997).** Regressionsskriptet gav samma utdata som 0.9996. WoS, koppling på dokumentnivå (stress): 143 celler, 188 gränssegment, 6 namn utan överlapp, bl.a. *Historiography / HistCite / SCIENCE* och *health care / MEDICINE / CANCER*. Co-citering av författare: 150 celler, 241 gränssegment; med det tidigare tf-idf-måttet blev *bibliometric analysis* förstanamn i tre av sex kluster, med det nya måttet har alla sex olika förstanamn. VOS-layout: koppling 1 överlapp mellan två namn (ett litet kluster utan ledig plats), co-citering 0. Klick på cell öppnar nodrutan; PNG 2,2 MB. Inga JavaScript-fel.
 
 ## 6b. Klustring (0.8)
 

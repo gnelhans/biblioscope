@@ -1,5 +1,13 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.9997 (2026-12-24)
+
+**Networks**
+- *View: Territories*: Voronoi-celler kring noderna, färgade efter kluster, med gränser där kluster möts och namn per territorium (utmärkande nyckelord, vanligaste nyckelord eller största noder). Räckvidd, prickar, svaga länkar, nodetiketter och export till PNG.
+
+**Att göra**
+- [ ] Territorier: välja ljus bakgrund; exportera klusternamnen som tabell.
+
 ## Version 0.9996 (2026-12-24)
 
 **Networks**
@@ -77,7 +85,7 @@
 - [x] Landskap med höjdkurvor (täthet som VOSviewers moln, med isohypser och skuggning). Klart i 0.9996.
 - [ ] Jämförelse på samma karta (grupp A och B från Comparison, divergerande färgskala).
 - [ ] Kartans osäkerhet (upprepade körningar; halo för noder som byter kluster, spridningsyta för position).
-- [ ] Territorier (Voronoi-regioner per kluster, nyckelord som namn).
+- [x] Territorier (Voronoi-regioner per kluster, nyckelord som namn). Klart i 0.9997.
 - [x] Matrisvy för täta nätverk. Klart i 0.9994.
 - [ ] Tidsanimering med fast layout.
 

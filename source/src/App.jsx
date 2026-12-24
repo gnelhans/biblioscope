@@ -3361,7 +3361,7 @@ function layoutStress(N,E,opt={}){
    the Louvain method (local moving + aggregation), several random starts. Clusters smaller than the
    minimum size are merged into the cluster they are most strongly linked to; isolated nodes stay unclustered. */
 const CLUSTER_PAL=["#e15759","#59a14f","#4e79a7","#edc948","#b07aa1","#76b7b2","#f28e2b","#9c755f","#ff9da7","#86bc86","#a0cbe8","#d4a6c8","#bab0ac","#8cd17d"];
-const BS_VERSION="0.9996";   // shown in reports; keep in step with the header and package.json
+const BS_VERSION="0.9997";   // shown in reports; keep in step with the header and package.json
 /* Colour palettes (0.999). Categorical ones for clusters; the colour-blind safe ones do not repeat:
    clusters beyond the palette are grey. Okabe & Ito 2008; Tol 2021 (personal.sron.nl/~pault); ColorBrewer (Brewer). */
 const CAT_PALETTES={
@@ -4461,6 +4461,93 @@ function LandscapeView({nodes,clusters,w,h,weightOf,mode="density",bandwidth=0.0
     </div>
   </div>);
 }
+// Territories view (0.9997): Voronoi cells around the nodes of the map layout, coloured by cluster; borders are drawn only
+// where two clusters meet, and each cluster is named by its characteristic keywords (tf-idf over its records, as in the
+// Historiograph's cluster cards). Cells are clipped to a reach around the nodes so the outer cells do not run to the edge.
+function territoryNames(nodes,clusters,records,how){
+  const byC=new Map();for(const n of nodes){const c=clusters.get(n.id);if(c==null||c<0)continue;if(!byC.has(c))byC.set(c,[]);byC.get(c).push(n);}
+  if(how==="nodes"){const out=new Map();for(const [c,ns] of byC)out.set(c,[...ns].sort((a,b)=>(b.freq||b.count||1)-(a.freq||a.count||1)).slice(0,3).map(n=>n.id));return out;}
+  const form=new Map();const kws=i=>{const r=records[i];if(!r)return[];const seen=new Set();for(const k of [...(r.de||[]),...(r.id||[])]){const t=String(k).trim(),l=t.toLowerCase();if(!l||seen.has(l))continue;seen.add(l);if(!form.has(l))form.set(l,new Map());form.get(l).set(t,(form.get(l).get(t)||0)+1);}return[...seen];};
+  const kwOf=new Map();const recsOf=new Map();
+  for(const [c,ns] of byC){const set=new Set();for(const n of ns)for(const i of (n.info&&n.info.docIdx)||[])set.add(i);recsOf.set(c,set);for(const i of set)if(!kwOf.has(i))kwOf.set(i,kws(i));}
+  const df=new Map();for(const ks of kwOf.values())for(const k of ks)df.set(k,(df.get(k)||0)+1);const N=Math.max(1,kwOf.size);
+  const pretty=k=>[...form.get(k)].sort((a,b)=>b[1]-a[1]||(/[a-z]/.test(b[0])-/[a-z]/.test(a[0])))[0][0];
+  // distinctive: n · log(share among the cluster's records / share among all other records), so a keyword common
+  // everywhere scores low; the first name of each cluster is kept unique (larger clusters choose first)
+  const out=new Map(),used=new Set();
+  for(const [c,set] of [...recsOf].sort((a,b)=>b[1].size-a[1].size)){const tf=new Map();for(const i of set)for(const k of kwOf.get(i)||[])tf.set(k,(tf.get(k)||0)+1);const S=set.size,minTf=S>=4?2:1;
+    const sc=how==="frequent"?(k,n)=>n:(k,n)=>n*Math.log((n/S)/(((df.get(k)||0)-n+1)/(N-S+1)));
+    let ranked=[...tf].filter(([,n])=>n>=minTf).map(([k,n])=>[k,sc(k,n)+n*1e-6]).filter(([,v])=>how==="frequent"||v>0).sort((a,b)=>b[1]-a[1]).map(([k])=>k);
+    if(how!=="frequent"){const f=ranked.findIndex(k=>!used.has(k));if(f>0)ranked=[ranked[f],...ranked.filter((_,i)=>i!==f)];if(ranked[0])used.add(ranked[0]);}
+    out.set(c,ranked.slice(0,3).map(pretty));}
+  return out;
+}
+function TerritoryView({nodes,links,clusters,records,w,h,reach=0.12,nameBy="distinctive",showLinks=false,showNodes=true,nLabels=0,labelSize=10,labelScale=true,palKey="default",selected=null,onSelect,weightOf}){
+  const sr=useRef(),gRef=useRef();const sc=Math.min(w,h)*0.44;const X=x=>w/2+x*sc,Y=y=>h/2+y*sc;
+  const T=useMemo(()=>{
+    if(nodes.length<2||!w)return null;
+    const pts=nodes.map(n=>[X(n.x),Y(n.y)]);
+    // identical positions break the triangulation: nudge duplicates by a fraction of a pixel
+    const seen=new Map();pts.forEach((p,i)=>{const k=p[0].toFixed(2)+","+p[1].toFixed(2);const m=seen.get(k)||0;if(m){p[0]+=0.37*m;p[1]+=0.29*m;}seen.set(k,m+1);});
+    const del=d3.Delaunay.from(pts);const vor=del.voronoi([-w,-h,2*w,2*h]);
+    const cl=i=>{const c=clusters.get(nodes[i].id);return c==null?-1:c;};
+    const cells=nodes.map((n,i)=>({n,i,c:cl(i),d:vor.renderCell(i)}));
+    const borders=[];const{triangles,halfedges}=del;const cc=vor.circumcenters;
+    for(let e=0;e<halfedges.length;e++){const o=halfedges[e];if(o<e)continue;const a=triangles[e],b=triangles[e%3===2?e-2:e+1];if(cl(a)===cl(b))continue;
+      const t1=Math.floor(e/3),t2=Math.floor(o/3);borders.push([cc[2*t1],cc[2*t1+1],cc[2*t2],cc[2*t2+1]]);}
+    // cluster label positions: weighted centroid of the members
+    const cen=new Map();nodes.forEach((n,i)=>{const c=cl(i);if(c<0)return;const wt=Math.sqrt(weightOf(n));const o=cen.get(c)||{x:0,y:0,w:0,k:0};o.x+=pts[i][0]*wt;o.y+=pts[i][1]*wt;o.w+=wt;o.k++;cen.set(c,o);});
+    // largest connected part of each territory (cells that touch and share the cluster), by weight
+    const comp=new Map();const seenC=new Uint8Array(nodes.length);
+    for(let i=0;i<nodes.length;i++){const c=cl(i);if(c<0||seenC[i])continue;const part=[],q=[i];seenC[i]=1;while(q.length){const j=q.pop();part.push(j);for(const k of del.neighbors(j))if(!seenC[k]&&cl(k)===c){seenC[k]=1;q.push(k);}}
+      const wt=part.reduce((a,j)=>a+Math.sqrt(weightOf(nodes[j])),0);const o=comp.get(c);if(!o||wt>o.wt)comp.set(c,{part,wt});}
+    return{pts,cells,borders,cen,comp};
+  },[nodes,clusters,w,h,weightOf]);
+  const names=useMemo(()=>territoryNames(nodes,clusters,records,nameBy),[nodes,clusters,records,nameBy]);
+  // name placement: in the largest part of the territory, at the member nearest its weighted centre, moving to other members
+  // (nearest first) when the name would overlap a name already placed; larger clusters are placed first
+  const placed=useMemo(()=>{if(!T)return[];const kMax=Math.max(1,...[...T.cen.values()].map(o=>o.k));const boxes=[],out=[];
+    for(const [c,o] of [...T.cen].sort((a,b)=>b[1].k-a[1].k)){const t=(names.get(c)||[]).length?names.get(c):[`Cluster ${c+1}`];const fs=Math.round(13+11*Math.sqrt(o.k/kMax));
+      const lines=t.map((x,k)=>x.length>28?x.slice(0,26)+"…":x);const bw=Math.max(...lines.map((x,k)=>x.length*(k?fs*.8:fs)*.56)),bh=fs*1.1*lines.length;
+      const part=(T.comp.get(c)||{part:[]}).part;let cx=0,cy=0,sw=0;for(const j of part){const wt=Math.sqrt(weightOf(nodes[j]));cx+=T.pts[j][0]*wt;cy+=T.pts[j][1]*wt;sw+=wt;}cx/=sw||1;cy/=sw||1;
+      const cand=[...part].sort((a,b)=>Math.hypot(T.pts[a][0]-cx,T.pts[a][1]-cy)-Math.hypot(T.pts[b][0]-cx,T.pts[b][1]-cy)).map(j=>T.pts[j]);if(!cand.length)cand.push([o.x/o.w,o.y/o.w]);
+      const box=(x,y)=>[x-bw/2,y-fs,x+bw/2,y-fs+bh];const free=b=>!boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
+      let at=cand.find(p=>free(box(p[0],p[1])))||cand[0];boxes.push(box(at[0],at[1]));out.push({c,x:at[0],y:at[1],fs,lines});}
+    return out;},[T,names,nodes,weightOf]);
+  const R=reach*sc;const cid=useMemo(()=>"tclip"+Math.random().toString(36).slice(2,8),[]);
+  const nodeLabels=useMemo(()=>{if(!nLabels||!T)return[];const ws=nodes.map(weightOf),wMed=[...ws].sort((a,b)=>a-b)[ws.length>>1]||1;const ord=nodes.map((n,i)=>i).sort((a,b)=>weightOf(nodes[b])-weightOf(nodes[a]));const boxes=[],out=[];
+    for(const i of ord){const n=nodes[i];if(out.length>=nLabels)break;const fs=labelScale?Math.max(labelSize*.8,Math.min(labelSize*2,labelSize*Math.pow(weightOf(n)/wMed,0.25))):labelSize;const t=n.id.length>24?n.id.slice(0,22)+"…":n.id;
+      const bw=t.length*fs*.58,x=T.pts[i][0],y=T.pts[i][1]+fs;const b=[x-bw/2,y-fs/2,x+bw/2,y+fs/2];if(boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;boxes.push(b);out.push({n,t,fs,x,y});}return out;},[T,nodes,nLabels,labelSize,labelScale,weightOf]);
+  useEffect(()=>{if(!sr.current)return;const svg=d3.select(sr.current);const z=d3.zoom().scaleExtent([.5,10]).on("zoom",e=>d3.select(gRef.current).attr("transform",e.transform));svg.call(z).on("dblclick.zoom",()=>svg.transition().duration(400).call(z.transform,d3.zoomIdentity));},[]);
+  const exportPng=()=>{const node=sr.current.cloneNode(true);node.setAttribute("xmlns","http://www.w3.org/2000/svg");node.querySelectorAll("[data-noexport]").forEach(e=>e.remove());
+    const bg=document.createElementNS("http://www.w3.org/2000/svg","rect");bg.setAttribute("width",w);bg.setAttribute("height",h);bg.setAttribute("fill",C.bg);node.insertBefore(bg,node.firstChild);
+    const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(node)],{type:"image/svg+xml"}));const img=new Image();
+    img.onload=()=>{const c=document.createElement("canvas");c.width=w*2;c.height=h*2;const g=c.getContext("2d");g.scale(2,2);g.drawImage(img,0,0);URL.revokeObjectURL(url);const a=document.createElement("a");a.href=c.toDataURL("image/png");a.download="biblioscope_territories.png";a.click();};img.src=url;};
+  if(!T)return<div style={{color:C.textDim,padding:20}}>At least two nodes are needed.</div>;
+  return(<div>
+    <svg ref={sr} width={w} height={h} data-territories={nameBy} style={{display:"block",maxWidth:"100%",background:C.bg,borderRadius:8,cursor:"grab"}} onClick={()=>onSelect&&onSelect(null)}>
+      <defs><clipPath id={cid}>{T.pts.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r={R}/>)}</clipPath></defs>
+      <g ref={gRef}>
+        <g>{T.pts.map((p,i)=><circle key={"o"+i} cx={p[0]} cy={p[1]} r={R+1.2} fill={C.border}/>)}{T.pts.map((p,i)=><circle key={"b"+i} cx={p[0]} cy={p[1]} r={R} fill={C.bg}/>)}</g>
+        <g clipPath={`url(#${cid})`}>
+          {T.cells.map(c=><path key={c.n.id} className="cell" d={c.d} fill={c.c<0?"#6b7280":clusterColor(c.c)} fillOpacity={c.n.id===selected?.62:.34} stroke={c.c<0?"#6b7280":clusterColor(c.c)} strokeOpacity={.18} strokeWidth={.6}
+            style={{cursor:"pointer"}} onClick={e=>{e.stopPropagation();onSelect&&onSelect(c.n.id);}}><title>{`${c.n.id} (${c.n.freq||c.n.count||1})${c.c>=0?` · cluster ${c.c+1}`:""}`}</title></path>)}
+          {showLinks&&links.map((l,i)=>{const a=nodes.findIndex(n=>n.id===l.source),b=nodes.findIndex(n=>n.id===l.target);if(a<0||b<0)return null;return<line key={"l"+i} x1={T.pts[a][0]} y1={T.pts[a][1]} x2={T.pts[b][0]} y2={T.pts[b][1]} stroke="#fff" strokeOpacity={.08} strokeWidth={.6} pointerEvents="none"/>;})}
+          {T.borders.map((b,i)=><line key={"bd"+i} className="border" x1={b[0]} y1={b[1]} x2={b[2]} y2={b[3]} stroke="#fff" strokeOpacity={.75} strokeWidth={1.6} pointerEvents="none"/>)}
+        </g>
+        {showNodes&&T.pts.map((p,i)=><circle key={"n"+i} cx={p[0]} cy={p[1]} r={nodes[i].id===selected?4:1.8} fill={nodes[i].id===selected?C.accent:"rgba(255,255,255,.75)"} pointerEvents="none"/>)}
+        {nodeLabels.map(l=><text key={"nl"+l.n.id} x={l.x} y={l.y} textAnchor="middle" dominantBaseline="middle" fontSize={l.fs} fill="#e5e7eb" stroke="rgba(0,0,0,.6)" strokeWidth={2.5} paintOrder="stroke" pointerEvents="none">{l.t}</text>)}
+        {placed.map(pl=><text key={"c"+pl.c} className="tname" x={pl.x} y={pl.y} textAnchor="middle" fontSize={pl.fs} fontWeight={700} fill="#fff" stroke="rgba(0,0,0,.7)" strokeWidth={4} paintOrder="stroke" pointerEvents="none">
+          {pl.lines.map((s,k)=><tspan key={k} x={pl.x} dy={k?pl.fs*1.1:0} fontSize={k?pl.fs*.8:pl.fs}>{s}</tspan>)}</text>)}
+      </g>
+      <text data-noexport x={w-8} y={16} textAnchor="end" fill={C.textDim} fontSize={9} fontFamily={mono} opacity={.6}>scroll to zoom · drag to pan · click a cell to open its node</text>
+    </svg>
+    <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginTop:8,fontSize:10.5,color:C.textDim}}>
+      <span>Each node owns the area closer to it than to any other node (Voronoi cell), within {Math.round(reach*100)} % of the map radius; cells take their cluster's colour and white lines mark where clusters meet. Territories are clearest with VOS-inspired or ForceAtlas2, which place clusters apart; Stress majorization follows path lengths and can split a cluster into several parts (the name is placed in the largest). Names: {nameBy==="nodes"?"the cluster's largest nodes":nameBy==="frequent"?"the most frequent keywords of the cluster's records":"keywords characteristic of the cluster's records (count × log of their share in the cluster's records over their share in all other records; first names kept unique)"}.</span>
+      <button onClick={exportPng} style={{background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 8px",fontSize:11,cursor:"pointer",fontFamily:"inherit"}}>⬇ PNG</button>
+    </div>
+  </div>);
+}
 function NodePopup({node,records,highlighted,onHighlight,onOpen,onClose,unit,nNb,onReport}){
   const info=node.info||{};const r=info.recIdx!=null?records[info.recIdx]:null;
   const doiOf=d=>String(d||"").replace(/^https?:\/\/(dx\.)?doi\.org\//i,"").trim();
@@ -4587,7 +4674,11 @@ function NetworkPanel({records,hc}){
   const[lShade,setLShade]=useTabState("NetworkPanel.lShade",true);
   const[lNodes,setLNodes]=useTabState("NetworkPanel.lNodes",true);
   const[lLab,setLLab]=useTabState("NetworkPanel.lLab",25);
-  const[lW,setLW]=useTabState("NetworkPanel.lW","sqrt");              // weight transform: linear | sqrt | log            // matrix: shrink to the window (false: readable rows, scroll)
+  const[lW,setLW]=useTabState("NetworkPanel.lW","sqrt");              // weight transform: linear | sqrt | log
+  const[tReach,setTReach]=useTabState("NetworkPanel.tReach",0.12);     // territories: reach of a cell, share of the map radius
+  const[tName,setTName]=useTabState("NetworkPanel.tName","distinctive"); // distinctive | frequent | nodes
+  const[tLinks,setTLinks]=useTabState("NetworkPanel.tLinks",false);
+  const[tLab,setTLab]=useTabState("NetworkPanel.tLab",0);            // matrix: shrink to the window (false: readable rows, scroll)
   const[nodeRecView,setNodeRecView]=useState(null); // cluster | yMed | yMean | yOwn | metric:<k>
   const[catPal,setCatPal]=useTabState("global.catPal","default");
   const[seqPal,setSeqPal]=useTabState("NetworkPanel.seqPal","viridis");
@@ -4696,7 +4787,7 @@ function NetworkPanel({records,hc}){
         {field("Min. documents",<input type="number" min={1} value={minDocs} onChange={e=>setMinDocs(Math.max(1,+e.target.value||1))} style={numStyle}/>)}
         {field("Min. citations",<input type="number" min={0} value={minCites} onChange={e=>setMinCites(Math.max(0,+e.target.value||0))} style={numStyle}/>)}
         {field("Max. nodes",<input type="number" min={10} max={500} value={maxNodes} onChange={e=>setMaxNodes(Math.min(500,Math.max(10,+e.target.value||150)))} style={numStyle}/>)}
-        <div role="group" aria-label="View" style={{display:"flex",flexDirection:"column",gap:4,fontSize:10,color:C.textDim,letterSpacing:1,textTransform:"uppercase"}}>View<div style={{display:"flex",gap:6}}>{[["map","Map"],["landscape","Landscape"],["matrix","Matrix"]].map(([k,l])=><PillBtn key={k} active={view===k} onClick={()=>setView(k)}>{l}</PillBtn>)}</div></div>
+        <div role="group" aria-label="View" style={{display:"flex",flexDirection:"column",gap:4,fontSize:10,color:C.textDim,letterSpacing:1,textTransform:"uppercase"}}>View<div style={{display:"flex",gap:6}}>{[["map","Map"],["landscape","Landscape"],["territories","Territories"],["matrix","Matrix"]].map(([k,l])=><PillBtn key={k} active={view===k} onClick={()=>setView(k)}>{l}</PillBtn>)}</div></div>
       </div>
       <div style={{fontSize:11,color:C.textDim,marginBottom:6}}>
         {result.total} of {result.candidates} nodes meet the thresholds · {result.shown} selected ({filt.info.components} connected component{filt.info.components===1?"":"s"}, largest {filt.info.main} nodes; {filt.info.isolates} without links) · showing {net.nodes.length} nodes and {net.links.length} links{(net.layoutLinks||[]).length>net.links.length?` (the layout uses all ${(net.layoutLinks||[]).length})`:""}
@@ -4708,7 +4799,10 @@ function NetworkPanel({records,hc}){
         {sel&&(view==="matrix"||layout!=="d3")&&(()=>{const n=net.nodes.find(x=>x.id===sel);return n?<NodePopup node={n} records={records} highlighted={hl===sel} onHighlight={()=>setHl(h=>h===sel?null:sel)}
           onOpen={v=>setNodeRecView(v)} onClose={()=>{setSel(null);setHl(null);}} unit={effUnit} nNb={net.links.filter(l=>l.source===sel||l.target===sel).length}
           onReport={view!=="map"?null:()=>downloadNodeReport({node:n,net,records,hc,svg:wr.current&&wr.current.querySelector("svg"),analysis,unit:effUnit,minDocs,minCites,maxNodes,layout,clusters:clus,linkWidth})}/>:null;})()}
-        {net.nodes.length&&view==="landscape"
+        {net.nodes.length&&view==="territories"
+          ?(layout==="d3"?<div style={{color:C.textDim,padding:20}}>Territories need a fixed layout: choose ForceAtlas2, VOS-inspired or Stress majorization under Layout.</div>
+            :<TerritoryView nodes={shown} links={net.links} clusters={clus.byId} records={records} w={w} h={graphH} reach={tReach} nameBy={tName} showLinks={tLinks} showNodes={lNodes} nLabels={tLab} labelSize={labelSize} labelScale={labelScale} palKey={catPal} selected={sel} onSelect={id=>{setSel(id);setHl(null);}} weightOf={lWeight}/>)
+          :net.nodes.length&&view==="landscape"
           ?(layout==="d3"?<div style={{color:C.textDim,padding:20}}>The landscape needs a fixed layout: choose ForceAtlas2, VOS-inspired or Stress majorization under Layout.</div>
             :<LandscapeView nodes={shown} clusters={clus.byId} w={w} h={graphH} weightOf={lWeight} mode={lMode} bandwidth={lBw} levels={lLev} shade={lShade} showNodes={lNodes} nLabels={lLab} seqPal={seqPal} palKey={catPal} labelSize={labelSize} labelScale={labelScale} selected={sel} onSelect={id=>{setSel(id);setHl(null);}} wScale={lW}/>)
           :net.nodes.length&&view==="matrix"
@@ -4756,6 +4850,14 @@ function NetworkPanel({records,hc}){
         <div style={{display:"flex",gap:10}}>
         {field("Resolution",<input type="number" min={0.05} max={10} step={0.1} value={res} onChange={e=>setRes(Math.min(10,Math.max(0.05,+e.target.value||1)))} style={numStyle}/>)}
         {field("Min. size",<input type="number" min={1} max={100} value={minCl} onChange={e=>setMinCl(Math.min(100,Math.max(1,Math.round(+e.target.value||1))))} style={numStyle}/>)}</div>
+        {view==="territories"&&<><div style={grpT}>Territories</div>
+          {field("Cluster names",<select value={tName} onChange={e=>setTName(e.target.value)} style={selStyle}><option value="distinctive">Characteristic keywords</option><option value="frequent">Most frequent keywords</option><option value="nodes">Largest nodes</option></select>)}
+          {field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle}>{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}
+          {field(`Reach ${Math.round(tReach*100)} %`,<input type="range" min={0.04} max={0.4} step={0.01} value={tReach} onChange={e=>setTReach(+e.target.value)} style={{width:"100%",accentColor:C.accent}} title="How far a cell may extend from its node, as a share of the map radius; larger values close the gaps between groups"/>)}
+          <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={lNodes} onChange={e=>setLNodes(e.target.checked)} style={{accentColor:C.accent}}/>Show nodes as dots</label>
+          <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={tLinks} onChange={e=>setTLinks(e.target.checked)} style={{accentColor:C.accent}}/>Show links (faint)</label>
+          {field("Node labels",<select value={tLab} onChange={e=>setTLab(+e.target.value)} style={selStyle}>{[0,10,25,50,100].map(v=><option key={v} value={v}>{v===0?"None (cluster names only)":`Up to ${v}`}</option>)}</select>)}
+          <div style={{fontSize:10,color:C.textDim,lineHeight:1.5,marginTop:-6}}>Each node gets the area that is closer to it than to any other node (a Voronoi cell). Cells of the same cluster form a territory; white lines are the borders between clusters. Names come from the keywords (author keywords and Keywords Plus) of the records behind each cluster's nodes, or from its largest nodes.</div></>}
         {view==="landscape"&&<><div style={grpT}>Landscape</div>
           {field("Colour by",<select value={lMode} onChange={e=>setLMode(e.target.value)} style={selStyle}><option value="density">Density</option><option value="cluster">Clusters (cluster density)</option></select>)}
           {lMode==="density"?field("Colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)
@@ -4766,7 +4868,7 @@ function NetworkPanel({records,hc}){
           <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={lNodes} onChange={e=>setLNodes(e.target.checked)} style={{accentColor:C.accent}}/>Show nodes as dots</label>
           {field("Labels",<select value={lLab} onChange={e=>setLLab(+e.target.value)} style={selStyle} title="The heaviest nodes are labelled first; labels that would overlap are skipped">{[0,10,25,50,100,1000].map(v=><option key={v} value={v}>{v===1000?"As many as fit":v===0?"None":`Up to ${v}`}</option>)}</select>)}
           <div style={{fontSize:10,color:C.textDim,lineHeight:1.5,marginTop:-6}}>Height = kernel density of the node weights (Node size by) over the layout, as in VOSviewer's density view. Hills are dense regions of the map; contour lines join points of equal density. Cluster density mixes the clusters' colours by their share of the density.</div></>}
-        {view!=="landscape"&&<div style={grpT}>Colours</div>}
+        {view!=="landscape"&&view!=="territories"&&<div style={grpT}>Colours</div>}
         {view==="matrix"&&<>{field("Cell colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}
           {field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle}>{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}</>}
         {view==="map"&&<>{field("Color by",<select value={effColor} onChange={e=>setColorBy(e.target.value)} style={selStyle}>
@@ -4779,7 +4881,7 @@ function NetworkPanel({records,hc}){
           ?field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle} title="Also used in the Historiograph">{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)
           :field("Colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}</>}
         {effColor==="cluster"&&!(CAT_PALETTES[catPal]||{}).cycle&&clus.clusters.length>(CAT_PALETTES[catPal]||{c:[]}).c.length&&<div style={{fontSize:10,color:C.textDim}}>{clus.clusters.length} clusters, {(CAT_PALETTES[catPal]).c.length} colours: the smallest clusters are grey. Raise <i>Min. size</i> or lower the resolution.</div>}
-        {view!=="landscape"&&<><div style={grpT}>Links</div>
+        {view!=="landscape"&&view!=="territories"&&<><div style={grpT}>Links</div>
         {view==="map"&&field("Link shape",<select value={linkStyle} onChange={e=>setLinkStyle(e.target.value)} style={selStyle}><option value="straight">Straight</option><option value="curved">Curved (arcs)</option><option value="bundled">Bundled by cluster</option></select>)}
         {view==="map"&&linkStyle==="bundled"&&<div style={{fontSize:10,color:C.textDim,marginTop:-6}}>Each link is drawn through the centres of its nodes' clusters, so links between the same clusters run together (hierarchical edge bundling, Holten 2006).</div>}
         {field("Strongest links per node",<select value={backbone} onChange={e=>setBackbone(+e.target.value)} style={selStyle} title="Keep a link only if it is among the k strongest links of at least one of its nodes"><option value={0}>All</option>{[1,2,3,5,10].map(k=><option key={k} value={k}>{k}</option>)}</select>)}
@@ -4787,9 +4889,9 @@ function NetworkPanel({records,hc}){
         {field(view==="matrix"?"Cell value":"Link width by",<select value={linkWidth} onChange={e=>setLinkWidth(e.target.value)} style={selStyle} title="Width on a square-root scale from the thinnest to the strongest link shown">
           <option value="count">{analysis==="coupling"?"Shared references (link count)":analysis==="cocitation"?"Co-citations (link count)":analysis==="keywords"?"Co-occurrences (link count)":"Shared records (link count)"}</option>
           <option value="assoc">Association strength (relative)</option><option value="uniform">Uniform</option></select>)}</>}
-        <div style={grpT}>{view==="matrix"?"Labels":view==="landscape"?"Weights and labels":"Nodes and labels"}</div>
+        <div style={grpT}>{view==="matrix"?"Labels":view==="landscape"||view==="territories"?"Weights and labels":"Nodes and labels"}</div>
         {view==="landscape"&&field("Weight scale",<select value={lW} onChange={e=>setLW(e.target.value)} style={selStyle} title="How strongly heavy nodes dominate the landscape"><option value="linear">Linear</option><option value="sqrt">Square root (default)</option><option value="log">Logarithmic</option></select>)}
-        {view==="landscape"&&field("Node size by",<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={selStyle} title="The weight each node adds to the density">{SNA_SIZE_OPTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>)}
+        {(view==="landscape"||view==="territories")&&field("Node size by",<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={selStyle} title="The weight each node adds to the density">{SNA_SIZE_OPTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>)}
         {view==="map"&&<>{field("Node size by",<select value={sizeBy} onChange={e=>setSizeBy(e.target.value)} style={selStyle} title="Documents/occurrences as before, or one of the metrics under Network statistics">{SNA_SIZE_OPTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>)}
         {slider("Node size",scale,setScale,0.3,4,0.1)}
         <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={spheres} onChange={e=>setSpheres(e.target.checked)} style={{accentColor:C.accent}}/>Nodes as spheres</label></>}

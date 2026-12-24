@@ -1,4 +1,4 @@
-# BiblioScope 0.9996 – Student Manual
+# BiblioScope 0.9997 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -215,6 +215,17 @@ How to read it: a dense square block on the diagonal is a coherent cluster. Colo
 - The colour scale is topped at the 99th percentile of the surface, so a single peak does not decide the colours of everything else.
 - Click a label or a node to open its box. **⬇ PNG** saves the landscape as an image (twice the screen resolution).
 
+### 5.6d Territories view
+
+**View: Territories** divides the map into regions. Each node gets the area that is closer to it than to any other node (a Voronoi cell), and the cells of one cluster together form its territory. White lines mark the borders between clusters, and each territory is named.
+
+- **Cluster names**: *Characteristic keywords* (default): author keywords and Keywords Plus that are much more common among the records behind the cluster's nodes than among all other records; the first name of each cluster is kept unique. *Most frequent keywords*, or *Largest nodes*.
+- **Reach**: how far a cell may extend from its node, as a share of the map radius. Small values show the shape of each group; larger values close the gaps.
+- **Show nodes as dots**, **Show links (faint)** and **Node labels** (none by default, so that the cluster names stand out).
+- **Node size by** sets the weights used to place the names.
+- The territories follow the layout. VOS-inspired and ForceAtlas2 place clusters apart and give compact territories; Stress majorization follows path lengths and can split a cluster into several parts. The name is then placed in the largest part, and moved if it would overlap another name.
+- Click a cell to open its node. **⬇ PNG** saves the view as an image.
+
 ### 5.7 Network statistics
 
 Below the cluster legend, *Network statistics* describes the map that is shown (after *Show*, the thresholds and *Max. nodes*). Hover over a figure or a column heading for its definition.
@@ -426,6 +437,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9996) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9997) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

@@ -1,4 +1,4 @@
-# BiblioScope 0.9996 – Instruktionsbok för studenter
+# BiblioScope 0.9997 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -216,6 +216,17 @@ Så läser du den: ett tätt kvadratiskt block på diagonalen är ett sammanhål
 - Färgskalans topp ligger vid ytans 99:e percentil, så att en enskild topp inte bestämmer färgerna för allt annat.
 - Klicka på en etikett eller nod för att öppna dess ruta. **⬇ PNG** sparar landskapet som bild (dubbel skärmupplösning).
 
+### 5.6d Territorievy
+
+**View: Territories** delar in kartan i områden. Varje nod får den yta som ligger närmare den än någon annan nod (en Voronoi-cell), och cellerna i ett kluster bildar tillsammans klustrets territorium. Vita linjer markerar gränserna mellan kluster, och varje territorium får ett namn.
+
+- **Cluster names** (klusternamn): *Characteristic keywords* (standard): författarnyckelord och Keywords Plus som är mycket vanligare bland posterna bakom klustrets noder än bland alla andra poster; varje klusters förstanamn är unikt. *Most frequent keywords* (vanligaste nyckelorden) eller *Largest nodes* (största noderna).
+- **Reach** (räckvidd): hur långt en cell får sträcka sig från sin nod, som andel av kartans radie. Små värden visar varje grupps form; större värden fyller igen luckorna.
+- **Show nodes as dots**, **Show links (faint)** och **Node labels** (inga som standard, så att klusternamnen syns tydligt).
+- **Node size by** anger vikterna som används för att placera namnen.
+- Territorierna följer layouten. VOS-inspired och ForceAtlas2 placerar kluster åtskilda och ger sammanhållna territorier; Stress majorization följer väglängder och kan dela upp ett kluster i flera delar. Namnet placeras då i den största delen och flyttas om det skulle överlappa ett annat namn.
+- Klicka på en cell för att öppna dess nod. **⬇ PNG** sparar vyn som bild.
+
 ### 5.7 Nätverksmått (Network statistics)
 
 Under klusterförteckningen beskriver *Network statistics* kartan som visas (efter *Show*, trösklarna och *Max. nodes*). Håll muspekaren över ett värde eller en kolumnrubrik för att se definitionen.
@@ -427,6 +438,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9996) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9997) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

@@ -19,6 +19,7 @@
 
 **Att göra**
 - [ ] Historiograph: fullskärmsläge, som i Networks.
+- [ ] Tidsanimering: mjuk övergång mellan åren i stället för stegvis (noder tonas in och växer gradvis, interpolering mellan årens storlekar).
 
 **Att göra: textanalys (önskemål 2026-12-24)**
 - [ ] Egna nyckelord ur titlar och abstracts: termextraktion (n-gram och nominalfraser, som VOSviewers *noun phrases*), relevansvikt med TF-IDF och alternativ (t.ex. BM25, log-likelihood eller C-value för flerordstermer).

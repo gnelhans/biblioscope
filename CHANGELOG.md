@@ -1,5 +1,21 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.9999 (2026-12-24)
+
+**Networks (karta)**
+- *Color by: Group A vs B*: jämförelse av två grupper på samma karta (period, databas, land, tidskrift, dokumenttyp), divergerande färgskala relativt gruppernas storlek.
+- *Time animation*: fast layout, noder visas från första året, storlek kumulativt eller i ett glidande fönster; uppspelning.
+- *Uncertainty*: bootstrap av länkvikterna (Poisson), klusterstabilitet (Jaccard) och positionsspridning (Procrustes); ringar och skivor på kartan, *Color by: Cluster stability*.
+
+**Att göra**
+- [ ] Historiograph: fullskärmsläge, som i Networks.
+
+**Att göra: textanalys (önskemål 2026-12-24)**
+- [ ] Egna nyckelord ur titlar och abstracts: termextraktion (n-gram och nominalfraser, som VOSviewers *noun phrases*), relevansvikt med TF-IDF och alternativ (t.ex. BM25, log-likelihood eller C-value för flerordstermer).
+- [ ] Rensning före analys: strukturerade abstracts (rubriker som *Purpose*, *Design/methodology/approach*, *Findings*, *Originality/value*, *Background*, *Methods*, *Results*, *Conclusions*) och förlagens standardtexter (copyright, "© 2024 Elsevier", "All rights reserved", "Published by …", licensrader).
+- [ ] Modernare tekniker: inbäddningar (embeddings) för att gruppera termer och dokument efter betydelse, ämnesmodeller (t.ex. BERTopic-liknande), KeyBERT-liknande nyckelordsval; utreda vad som går att köra i webbläsaren (t.ex. små modeller via WebAssembly) och vad som kräver en tjänst.
+- [ ] Historiografer över termer: när termer dyker upp och hur de citeras eller samförekommer över tid; både unika termer/koncept (nominalfraser) och termernas innebörd i sitt sammanhang (kontextuella inbäddningar à la BERT, så att samma ord med olika betydelse skiljs åt och olika ord med samma betydelse förs samman).
+
 ## Version 0.9998 (2026-12-24)
 
 **Networks**
@@ -96,11 +112,11 @@
 
 **Att göra: nya visualiseringar (förslag 2026-12-21, utvärderas i tur och ordning)**
 - [x] Landskap med höjdkurvor (täthet som VOSviewers moln, med isohypser och skuggning). Klart i 0.9996.
-- [ ] Jämförelse på samma karta (grupp A och B från Comparison, divergerande färgskala).
-- [ ] Kartans osäkerhet (upprepade körningar; halo för noder som byter kluster, spridningsyta för position).
+- [x] Jämförelse på samma karta (grupp A och B, divergerande färgskala). Klart i 0.9999.
+- [x] Kartans osäkerhet (upprepade körningar; halo för noder som byter kluster, spridningsyta för position). Klart i 0.9999.
 - [x] Territorier (Voronoi-regioner per kluster, nyckelord som namn). Klart i 0.9997.
 - [x] Matrisvy för täta nätverk. Klart i 0.9994.
-- [ ] Tidsanimering med fast layout.
+- [x] Tidsanimering med fast layout. Klart i 0.9999.
 
 ## Version 0.999 (2026-12-21)
 

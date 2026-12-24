@@ -1,8 +1,8 @@
-# BiblioScope 0.9998 – teknisk dokumentation
+# BiblioScope 0.9999 – teknisk dokumentation
 
 Datum: 2026-12-24. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.9998 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.9999 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -365,6 +365,16 @@ Ghoniem, M., Fekete, J.-D., & Castagliola, P. (2004). A comparison of the readab
 **Citeringsflöden i Historiograph.** `fSelf`: kanter (citerande → citerad post) där posterna delar en författare tas bort innan flödet byggs (`buildAggregateFlow`) och innan citeringslistan visas (`FlowCitationTable`). Huvudstigen beräknas fortfarande på alla citeringar; med *Main path* används huvudstigens kanter som finns kvar efter filtret.
 
 **Test (0.9998).** Konstruerad WoS-fil med 8 poster (A+B med fem egna referenser, A, B och C ensamma, självcitering, lokal citering mellan A+C och A+B). Koppling, författare: Alpha–Beta 6 (alla länkar) → 1 (båda lägena), Alpha–Gamma 3 → 2; dokumentnivå: länkar mellan poster med gemensam författare borta (t.ex. Alpha 2015–Alpha 2021), Alpha 2021–Beta 2021 kvar. Co-citering, författare: 2 självciteringar utelämnade, Alpha A–Delta D 2 → 1. Flöde, författare: A→B, C→A, C→B → inga pilar (1 av 1 citering utelämnad). Namnnycklar: 14 skrivsätt gav väntade nycklar. Verkliga data (WoS + Scopus + OpenAlex, 568 poster): koppling på författarnivå 6 874 → 6 678 (båda) → 6 376 länkar (strikt), ca 2,7 s per omräkning; co-citering 686 självciteringar utelämnade; författarflöde 101 av 604 citeringar utelämnade. Regressionsskriptet gav samma utdata som 0.9997. Inga JavaScript-fel.
+
+## 6w. Grupp A/B, tidsanimering och osäkerhet (0.9999)
+
+**Grupp A/B.** `abScale`: för varje post avgörs om den hör till A och/eller B (period: år ≤ delningsår resp. >; databas: `_mergedFrom`, annars `_src`; land `coNorm`; tidskrift `so`; dokumenttyp `dt`). N_A och N_B = antal poster i grupperna. För nod v med poster D_v (`info.docIdx`): a = |D_v ∩ A|, b = |D_v ∩ B|, pA = a/N_A, pB = b/N_B, d = (pA − pB)/(pA + pB) ∈ [−1, 1]. Färg: `d3.interpolateRgbBasis` över ColorBrewer PuOr (#e66101, #fdb863, #d9d9d9, #b2abd2, #5e3c99) vid (d + 1)/2.
+
+**Tidsanimering.** Per nod de sorterade publiceringsåren för D_v. Vid år t: antal = poster ≤ t (kumulativt) eller i [t − k + 1, t] (fönster). Noder med antal 0 döljs (`hiddenIds`), liksom länkar till dem. Med *Node size by* = dokument används antalen som `sizeVal`, med en extra post som håller skalan vid det slutliga maximum. Uppspelning: ett år per 1 200, 700 eller 300 ms.
+
+**Osäkerhet.** `bootstrapOnce`: alla länkar (`layoutLinks`) får vikten w* ~ Poisson(w) (Knuth för w ≤ 30, normalapproximation över; seedad xorshift, seed 9973 + 7919·k); länkar med w* = 0 tas bort. `clusterNetwork` med samma upplösning och minsta storlek. Stabilitet för nod i: Jaccard(|C_i ∩ C_i^k| / |C_i ∪ C_i^k|) mellan klustret i originalet och i körning k, beräknad via korstabellen (original, körning); 0 om noden blir oklustrad, ej definierad om den var oklustrad i originalet; medelvärde över körningarna. Positioner: `layoutNetwork` med samma metod och inställningar, därefter Procrustes-anpassning (translation, rotation, spegling, enhetlig skala; bästa av de två speglingarna) till originalets koordinater; spridning = √(medelvärdet av kvadratiska avstånd). Ritning: skiva med radie r + spridning·sc, streckad ring med bredd 1 + 5·(1 − stabilitet) för stabilitet < 0,995. Resultatet är knutet till analys, gränsvärden, layout och klustring och visas inte efter en ändring.
+
+**Test (0.9999).** Regressionsskriptet gav samma utdata som 0.9998. A/B (WoS + Scopus + OpenAlex): period 2002–2021 (287) mot 2022–2026 (281); databas Scopus 508, WoS 369, OpenAlex 97 poster (först 168/34/23 när bara `_versions` lästes; rättat till `_mergedFrom`); co-citering av författare, Kina (313) mot övriga (255): 70 olika färger. Tidsanimering (WoS, co-citering av författare): 2005 6 noder/12 länkar, 2010 18/60, 2015 36/174, 2020 116/1 046, 2026 150/1 500; fönster 5 år vid 2015 26 noder; uppspelning stannar vid sista året. Osäkerhet, kontroll med Node: utan brus stabilitet 1,000 och spridning 0; nätverk med fyra planterade grupper (4 × 30 noder) stabilitet 1,000 med brus; Procrustes återställer en roterad, speglad, skalad och förskjuten punktmängd med fel 6 · 10⁻¹⁶. Spridningen i det planterade nätverket var 0,23–0,57 av kartans radie per körning, vilket visar att lägen inne i täta grupper (och grupper som är symmetriska) är godtyckliga. WoS, co-citering av författare (150 noder): medelstabilitet 0,33, 133 noder under 0,7; mediansprid­ning 135 px (stress), 10,5 px (ForceAtlas2), 88 px (VOS, 10 körningar); 20 körningar ca 1,3 s (stress), 10 körningar ca 7 s (VOS). Inga JavaScript-fel.
 
 ## 6b. Klustring (0.8)
 

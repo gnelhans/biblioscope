@@ -1,4 +1,4 @@
-# BiblioScope 0.9998 – Student Manual
+# BiblioScope 0.9999 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -237,6 +237,14 @@ How to read it: a dense square block on the diagonal is a coherent cluster. Colo
 - The territories follow the layout. VOS-inspired and ForceAtlas2 place clusters apart and give compact territories; Stress majorization follows path lengths and can split a cluster into several parts. The name is then placed in the largest part, and moved if it would overlap another name.
 - Click a cell to open its node. **⬇ PNG** saves the view as an image.
 
+### 5.6e Comparing two groups, time animation and uncertainty (map)
+
+**Group A vs B.** *Color by: Group A vs B (comparison)* colours every node by how much more it belongs to one group than the other. *Compare by*: *Period* (a slider sets the last year of group A), *Database* (merged records count for every database they came from), *Country*, *Journal* or *Document type*, with *Group B* either another value or *All other records*. The colour is d = (pA − pB)/(pA + pB), where pA is the node's records in A divided by all records in A (likewise for B), so a small group is not drowned by a large one: purple = mostly A, light grey = equal, orange = mostly B (ColorBrewer PuOr, safe for colour blindness). Dark grey: no records in either group. The node box shows the counts. At document level every node is one record, so nodes are simply A or B; the comparison is most informative for authors, journals, cited works and keywords.
+
+**Time animation.** Below the map, tick *Time animation*. The layout stays fixed while the year changes: a node appears from the first year with a record behind it (in co-citation, the first citing record), and its size grows with its records up to the year (*Cumulative*) or within the last 1–10 years (*Window*). Links are shown between nodes that are visible. *▶ Play* steps through the years (*Slow*, *Normal*, *Fast*); drag the slider to go to a year. With *Node size by* set to a metric, sizes follow the metric and only the appearance follows time.
+
+**Uncertainty.** *Run bootstrap* (panel group *Uncertainty*) asks how much the map would change with slightly different data. Each run draws every link weight from a Poisson distribution with the observed weight as mean, reclusters with the same settings and, with *Also positions*, recomputes the layout and turns it onto the map. On the map, a **dashed ring** marks nodes whose cluster-mates change between runs (wider = less stable; stability is the mean Jaccard similarity of a node's cluster-mates, 1 = always the same), and a **soft disc** shows how far the node moves. The panel gives mean stability, the number of nodes below 0.7 and the median spread; *Color by: Cluster stability* colours the nodes by stability. Note: links of weight 1 disappear in about a third of the runs, so sparse networks (many weak links) look uncertain; and inside a dense group a node's exact place is arbitrary, so large discs there are expected. 20 runs take about a second for 150 nodes with Stress majorization or ForceAtlas2, longer with VOS-inspired.
+
 ### 5.7 Network statistics
 
 Below the cluster legend, *Network statistics* describes the map that is shown (after *Show*, the thresholds and *Max. nodes*). Hover over a figure or a column heading for its definition.
@@ -449,6 +457,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9998) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9999) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

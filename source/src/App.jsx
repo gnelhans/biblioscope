@@ -3397,7 +3397,7 @@ function layoutStress(N,E,opt={}){
    the Louvain method (local moving + aggregation), several random starts. Clusters smaller than the
    minimum size are merged into the cluster they are most strongly linked to; isolated nodes stay unclustered. */
 const CLUSTER_PAL=["#e15759","#59a14f","#4e79a7","#edc948","#b07aa1","#76b7b2","#f28e2b","#9c755f","#ff9da7","#86bc86","#a0cbe8","#d4a6c8","#bab0ac","#8cd17d"];
-const BS_VERSION="0.9998";   // shown in reports; keep in step with the header and package.json
+const BS_VERSION="0.9999";   // shown in reports; keep in step with the header and package.json
 /* Colour palettes (0.999). Categorical ones for clusters; the colour-blind safe ones do not repeat:
    clusters beyond the palette are grey. Okabe & Ito 2008; Tol 2021 (personal.sron.nl/~pault); ColorBrewer (Brewer). */
 const CAT_PALETTES={
@@ -3516,7 +3516,7 @@ function filterLinks(links,str,backbone=0,share=1){
   const nShow=Math.ceil(Math.max(0,Math.min(1,share))*cand.length);
   return new Set([...cand].sort((a,b)=>str(b)-str(a)).slice(0,nShow));
 }
-function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default",spheres=false,linkStyle="straight",linkWidth="uniform",highlight=null,linkShare=1,backbone=0}){
+function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,scale=1,labelSize=9,sizeVal=null,colorOf=null,labelScale=false,labelHide=0,palKey="default",spheres=false,linkStyle="straight",linkWidth="uniform",highlight=null,linkShare=1,backbone=0,hiddenIds=null,unc=null}){
   const sr=useRef(),linkSel=useRef(),nodeSel=useRef(),posRef=useRef(new Map());
   const moveRef=useRef(onMove),selRef=useRef(onSelect);
   moveRef.current=onMove;selRef.current=onSelect;
@@ -3542,6 +3542,10 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
         .on("start",(e,d)=>{d.__sx=e.x;d.__sy=e.y;const p=posRef.current.get(d.id)||d;d.__bx=p.x;d.__by=p.y;selRef.current(d.id);})
         .on("drag",(e,d)=>{moveRef.current(d.id,d.__bx+(e.x-d.__sx)/sc,d.__by+(e.y-d.__sy)/sc);}))
       .on("click",(e,d)=>{e.stopPropagation();selRef.current(d.id);});
+    // uncertainty (0.9999): a soft disc for the spread of the position over bootstrap runs, and a dashed ring whose
+    // width grows as the node's cluster membership becomes less stable
+    nodeG.append("circle").attr("class","unc").attr("fill","#fff").attr("fill-opacity",.045).attr("stroke","#fff").attr("stroke-opacity",.16).attr("stroke-width",.8).attr("pointer-events","none").attr("display","none");
+    nodeG.append("circle").attr("class","ring").attr("fill","none").attr("stroke","#fff").attr("stroke-dasharray","3,2").attr("stroke-opacity",.9).attr("pointer-events","none").attr("display","none");
     nodeG.append("circle").attr("class","nd").attr("opacity",.85).attr("stroke",C.bg).attr("stroke-width",1.5);
     // sphere shading (0.9991): one shared radial gradient laid over the coloured circle — highlight upper left, darker rim
     const gid="sph"+Math.random().toString(36).slice(2,8);
@@ -3576,7 +3580,9 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
     const fs=d=>labelScale?Math.max(labelSize*0.7,Math.min(labelSize*2.2,labelSize*Math.sqrt(rF(d)/rMed))):labelSize;
     nodeSel.current.select("text").attr("font-size",fs).attr("dy",d=>-(rF(d)*scale+3))
       .attr("display",d=>(hidden.has(d.id)&&d.id!==selected&&!(nb&&nb.has(d.id)))?"none":null);
-    nodeSel.current.attr("opacity",d=>nb&&!nb.has(d.id)?0.12:1);
+    nodeSel.current.attr("opacity",d=>nb&&!nb.has(d.id)?0.12:1).attr("display",d=>hiddenIds&&hiddenIds.has(d.id)?"none":null);
+    nodeSel.current.select("circle.unc").attr("display",d=>unc&&unc.get(d.id)&&unc.get(d.id).spread!=null?null:"none").attr("r",d=>{const u=unc&&unc.get(d.id);return rF(d)*scale+(u&&u.spread!=null?u.spread*sc:0);});
+    nodeSel.current.select("circle.ring").attr("display",d=>{const u=unc&&unc.get(d.id);return u&&u.stab!=null&&u.stab<0.995?null:"none";}).attr("r",d=>rF(d)*scale+3.5).attr("stroke-width",d=>{const u=unc&&unc.get(d.id);return u&&u.stab!=null?1+5*(1-u.stab):0;});
     // link width (0.9992): uniform, the number of shared items (raw link weight), or association strength (relative to the nodes' total link weights)
     const{lv}=linkStrengthFn(network.links,linkWidth);
     const lmax=network.links.reduce((a,l)=>Math.max(a,lv(l)),1e-9);
@@ -3591,8 +3597,8 @@ function StaticNetwork({network,w,h,overrides,selected,onMove,onSelect,clusters,
     linkSel.current.attr("stroke",d=>{if(nb&&inc(d))return C.accent;const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?clusterColor(a):C.border;})
       .attr("stroke-width",d=>lw(d)*(nb&&inc(d)?1.4:1))
       .attr("stroke-opacity",d=>{if(nb)return inc(d)?.85:.04;const a=cl(d.source);return byCluster&&a!=null&&a>=0&&a===cl(d.target)?.4:.3;})
-      .attr("display",d=>vis.has(d)||(nb&&inc(d))?null:"none");
-  },[network,w,h,clusters,scale,labelSize,sizeVal,colorOf,labelScale,labelHide,palKey,selected,spheres,linkWidth,highlight,linkShare,backbone]);
+      .attr("display",d=>(hiddenIds&&(hiddenIds.has(d.source)||hiddenIds.has(d.target)))?"none":vis.has(d)||(nb&&inc(d))?null:"none");
+  },[network,w,h,clusters,scale,labelSize,sizeVal,colorOf,labelScale,labelHide,palKey,selected,spheres,linkWidth,highlight,linkShare,backbone,hiddenIds,unc,sc]);
 
   useEffect(()=>{
     if(!sr.current||!nodeSel.current||!linkSel.current)return;
@@ -4584,7 +4590,7 @@ function TerritoryView({nodes,links,clusters,records,w,h,reach=0.12,nameBy="dist
     </div>
   </div>);
 }
-function NodePopup({node,records,highlighted,onHighlight,onOpen,onClose,unit,nNb,onReport}){
+function NodePopup({node,records,highlighted,onHighlight,onOpen,onClose,unit,nNb,onReport,extra=null}){
   const info=node.info||{};const r=info.recIdx!=null?records[info.recIdx]:null;
   const doiOf=d=>String(d||"").replace(/^https?:\/\/(dx\.)?doi\.org\//i,"").trim();
   const doi=doiOf(r?r.di:info.ref&&info.ref.doi);
@@ -4594,6 +4600,7 @@ function NodePopup({node,records,highlighted,onHighlight,onOpen,onClose,unit,nNb
     <div style={{display:"flex",gap:8,alignItems:"flex-start"}}>
       <div style={{flex:1,fontWeight:700,color:C.textBright,wordBreak:"break-word"}}>{node.id}</div>
       <button onClick={onClose} title="Close" style={{...small,padding:"0 6px",color:C.textDim}}>✕</button></div>
+    {extra&&<div data-popup-extra style={{marginTop:6,padding:"4px 6px",borderRadius:4,background:C.bg,color:C.text,fontSize:11}}>{extra}</div>}
     {r?<div style={{marginTop:6}}>
         <div>{(r.au||[]).slice(0,3).join("; ")}{(r.au||[]).length>3?" et al.":""}{r.py?` (${r.py})`:""}</div>
         <div style={{color:C.textBright}}>{r.ti}</div>
@@ -4666,6 +4673,35 @@ ${members.map(nodeBlock).join("\n")}
 const COLOR_BY_HELP=(k,analysis,unit)=>k==="yMed"?(analysis==="cocitation"?"Median publication year of the records that cite the node.":"Median publication year of the records behind the node.")
   :k==="yMean"?(analysis==="cocitation"?"Mean publication year of the citing records (as VOSviewer's average publication year).":"Mean publication year of the records behind the node (as VOSviewer's average publication year).")
   :k==="yOwn"?"Publication year of the cited work itself.":"Node metric (see Network statistics).";
+// Map uncertainty (0.9999). Bootstrap of the link weights: each run draws every weight from a Poisson distribution with
+// the observed weight as mean (links drawn as 0 disappear), reclusters with the same settings and, if asked, recomputes
+// the layout and aligns it to the original by Procrustes (translation, rotation, reflection, scale).
+// Cluster stability of a node = mean Jaccard similarity between its cluster-mates in the original and in each run.
+// Position spread = root mean square distance from the original position after alignment (map coordinates).
+function poissonDraw(lam,rnd){if(lam<=0)return 0;if(lam>30){const u=Math.max(1e-12,rnd()),v=rnd();return Math.max(0,Math.round(lam+Math.sqrt(lam)*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)));}
+  const L=Math.exp(-lam);let k=0,p=1;do{k++;p*=rnd();}while(p>L);return k-1;}
+function procrustesAlign(X,Y){ // returns Y aligned to X (arrays of [x,y]); tries both reflections
+  const n=X.length;const mean=A=>A.reduce((m,p)=>[m[0]+p[0]/n,m[1]+p[1]/n],[0,0]);const mx=mean(X),my=mean(Y);
+  const Xc=X.map(p=>[p[0]-mx[0],p[1]-mx[1]]);let best=null;
+  for(const f of [1,-1]){const Yc=Y.map(p=>[(p[0]-my[0])*f,p[1]-my[1]]);let a=0,b=0,yy=0;for(let i=0;i<n;i++){a+=Yc[i][0]*Xc[i][0]+Yc[i][1]*Xc[i][1];b+=Yc[i][0]*Xc[i][1]-Yc[i][1]*Xc[i][0];yy+=Yc[i][0]**2+Yc[i][1]**2;}
+    const th=Math.atan2(b,a),c=Math.cos(th),s=Math.sin(th),sc=yy?(a*c+b*s)/yy:1;
+    const Z=Yc.map(p=>[sc*(c*p[0]-s*p[1])+mx[0],sc*(s*p[0]+c*p[1])+mx[1]]);let r=0;for(let i=0;i<n;i++)r+=(Z[i][0]-X[i][0])**2+(Z[i][1]-X[i][1])**2;
+    if(!best||r<best.r)best={Z,r};}
+  return best.Z;}
+// One bootstrap run: returns per node the Jaccard similarity of its cluster-mates (NaN when unclustered in the original)
+// and, if X is given, the squared distance from the original position after Procrustes alignment.
+function bootstrapOnce({nodes,links,orig,size0,X,k,resolution,minSize,layout,layoutOpt,noise=true}){
+  const ids=nodes.map(n=>n.id);const rnd=layoutRng(9973+k*7919);const L=[];
+  for(const l of links){const w0=l.w??l.value??1;const w=noise?poissonDraw(w0,rnd):w0;if(w>0)L.push({...l,w,value:w});}
+  const bn={nodes,links:L,layoutLinks:L};const cr=clusterNetwork(bn,{resolution,minSize});const run=ids.map(id=>cr.byId.get(id));
+  const sizeK=new Map(),ct=new Map();
+  ids.forEach((_,i)=>{const r=run[i];if(r!=null&&r>=0)sizeK.set(r,(sizeK.get(r)||0)+1);const o=orig[i];if(o!=null&&o>=0&&r!=null&&r>=0){const key=o+"|"+r;ct.set(key,(ct.get(key)||0)+1);}});
+  const stab=new Float64Array(ids.length);
+  ids.forEach((_,i)=>{const o=orig[i],r=run[i];if(o==null||o<0){stab[i]=NaN;return;}if(r==null||r<0){stab[i]=0;return;}const inter=ct.get(o+"|"+r)||0;stab[i]=inter/(size0.get(o)+sizeK.get(r)-inter);});
+  let d2=null;
+  if(X){const lay=layoutNetwork(bn,layout,layoutOpt);const pm=new Map(lay.nodes.map(n=>[n.id,[n.x,n.y]]));const Z=procrustesAlign(X,ids.map(id=>pm.get(id)));d2=new Float64Array(ids.length);for(let i=0;i<ids.length;i++)d2[i]=(Z[i][0]-X[i][0])**2+(Z[i][1]-X[i][1])**2;}
+  return{stab,d2};
+}
 function NetworkPanel({records,hc}){
   const[analysis,setAnalysis]=useTabState("NetworkPanel.analysis","coupling");
   const[unit,setUnit]=useTabState("NetworkPanel.unit","article");
@@ -4701,7 +4737,16 @@ function NetworkPanel({records,hc}){
   const[backbone,setBackbone]=useTabState("NetworkPanel.backbone",0);     // 0 = off, k = the k strongest links per node
   const[hl,setHl]=useState(null);           // node whose neighbours are highlighted
   const[view,setView]=useTabState("NetworkPanel.view","map");
-  const[coauth,setCoauth]=useTabState("NetworkPanel.coauth","keep");     // co-authorship / self-citations: keep | both | strict          // map | matrix
+  const[coauth,setCoauth]=useTabState("NetworkPanel.coauth","keep");
+  const[abDim,setAbDim]=useTabState("NetworkPanel.abDim","period");   // A/B comparison: period | source | country | journal | doctype
+  const[abSplit,setAbSplit]=useTabState("NetworkPanel.abSplit",null);   // period: last year of group A
+  const[abA,setAbA]=useTabState("NetworkPanel.abA",null);
+  const[abB,setAbB]=useTabState("NetworkPanel.abB","__rest");
+  const[tOn,setTOn]=useTabState("NetworkPanel.tOn",false);            // time animation on the fixed layout
+  const[tYear,setTYear]=useState(null);const[tMode,setTMode]=useTabState("NetworkPanel.tMode","cum");const[tWin,setTWin]=useTabState("NetworkPanel.tWin",5);
+  const[uRuns,setURuns]=useTabState("NetworkPanel.uRuns",20);const[uPos,setUPos]=useTabState("NetworkPanel.uPos",true);const[uShow,setUShow]=useTabState("NetworkPanel.uShow",true);
+  const[uRes,setURes]=useState(null);const[uProg,setUProg]=useState(null);const uCancel=useRef(0);
+  const[tPlay,setTPlay]=useState(false);const[tSpeed,setTSpeed]=useTabState("NetworkPanel.tSpeed",700);     // co-authorship / self-citations: keep | both | strict          // map | matrix
   const[mOrder,setMOrder]=useTabState("NetworkPanel.mOrder","cluster"); // matrix order: cluster | degree | name | year
   const[mLevel,setMLevel]=useTabState("NetworkPanel.mLevel","nodes");   // matrix rows: nodes | clusters
   const[mFit,setMFit]=useTabState("NetworkPanel.mFit",true);
@@ -4751,7 +4796,7 @@ function NetworkPanel({records,hc}){
   // Colour by a value (time overlay or a metric): range from the 5th to the 95th percentile, so single outliers do not set the scale
   const effColor=colorBy==="yOwn"&&!(analysis==="cocitation"&&effUnit==="article")?"yMed":colorBy;
   const colorScale=useMemo(()=>{
-    if(effColor==="cluster")return null;
+    if(effColor==="cluster"||effColor==="ab"||effColor==="stab")return null;
     const val=new Map();
     if(effColor.startsWith("metric:")){const k=effColor.slice(7);for(const n of sna.nodes)if(n[k]!=null&&!Number.isNaN(n[k]))val.set(n.id,n[k]);}
     else for(const n of net.nodes){const v=n[effColor];if(v!=null)val.set(n.id,v);}
@@ -4762,6 +4807,52 @@ function NetworkPanel({records,hc}){
     const col=id=>{const v=val.get(id);if(v==null)return"#6b7280";return P(Math.max(0,Math.min(1,(v-lo)/(hi-lo))));};
     return{col,lo,hi,P,n:val.size,isYear:!effColor.startsWith("metric:")};
   },[effColor,net,sna,seqPal]);
+  // Group A vs B on the same map (0.9999): each node's share of group A's records against its share of group B's,
+  // d = (pA − pB)/(pA + pB) with pA = records of the node in A / records in A, so groups of different size compare fairly
+  const uKey=[analysis,effUnit,minDocs,minCites,maxNodes,comp,coEff,layout,attr,rep,grav,vosA,vosR,norm,stressW,stressA,stressI,res,minCl,net.nodes.length,(net.layoutLinks||net.links).length].join("|");
+  const stabScale=useMemo(()=>{if(effColor!=="stab"||!uRes||uRes.key!==uKey)return null;const P=(SEQ_PALETTES[seqPal]||SEQ_PALETTES.viridis).f;return{col:id=>{const u=uRes.map.get(id);return!u||u.stab==null?"#4b5563":P(Math.max(0,Math.min(1,u.stab)));},P};},[effColor,uRes,uKey,seqPal]);
+  const abAcc=useMemo(()=>({source:r=>[...new Set((r._mergedFrom&&r._mergedFrom.length?r._mergedFrom:[r._src]).filter(Boolean))],country:r=>r.coNorm||[],journal:r=>r.so?[r.so]:[],doctype:r=>r.dt?[r.dt]:[]}[abDim]),[abDim]);
+  const recYears=useMemo(()=>prepared.records.map(r=>+r.py||0),[prepared]);
+  const yrs=useMemo(()=>recYears.filter(y=>y>1000).sort((a,b)=>a-b),[recYears]);
+  const yMinAll=yrs[0]||2000,yMaxAll=yrs[yrs.length-1]||2025;
+  const abOptions=useMemo(()=>{if(abDim==="period")return[];const m=new Map();for(const r of prepared.records)for(const v of new Set(abAcc(r)||[])){if(v)m.set(v,(m.get(v)||0)+1);}return[...m].sort((a,b)=>b[1]-a[1]);},[prepared,abAcc,abDim]);
+  const abSplitEff=abSplit!=null&&abSplit>=yMinAll&&abSplit<yMaxAll?abSplit:(yrs.length?yrs[Math.floor(yrs.length/2)]:yMinAll);
+  const abAEff=abDim==="period"?null:(abA&&abOptions.some(o=>o[0]===abA)?abA:(abOptions[0]||[null])[0]);
+  const abBEff=abDim==="period"?null:(abB==="__rest"||abOptions.some(o=>o[0]===abB)&&abB!==abAEff?abB:"__rest");
+  const abScale=useMemo(()=>{if(effColor!=="ab")return null;
+    const g=prepared.records.map((r,i)=>{if(abDim==="period"){const y=recYears[i];return y>1000?[y<=abSplitEff,y>abSplitEff]:[false,false];}const vs=abAcc(r)||[];const a=vs.includes(abAEff);return[a,abBEff==="__rest"?!a:vs.includes(abBEff)];});
+    let NA=0,NB=0;for(const [a,b] of g){if(a)NA++;if(b)NB++;}
+    const info=new Map();for(const n of net.nodes){let a=0,b=0;for(const i of (n.info&&n.info.docIdx)||[]){if(!g[i])continue;if(g[i][0])a++;if(g[i][1])b++;}const pA=NA?a/NA:0,pB=NB?b/NB:0;info.set(n.id,{a,b,d:pA+pB>0?(pA-pB)/(pA+pB):null});}
+    const P=d3.interpolateRgbBasis(["#e66101","#fdb863","#d9d9d9","#b2abd2","#5e3c99"]);   // PuOr (ColorBrewer, colour-blind safe): orange = B, purple = A
+    const labA=abDim==="period"?`${yMinAll}–${abSplitEff}`:abAEff,labB=abDim==="period"?`${abSplitEff+1}–${yMaxAll}`:(abBEff==="__rest"?"all other records":abBEff);
+    return{col:id=>{const o=info.get(id);return!o||o.d==null?"#4b5563":P((o.d+1)/2);},info,NA,NB,P,labA,labB};
+  },[effColor,prepared,abDim,recYears,abSplitEff,abAcc,abAEff,abBEff,net]);
+  const runUncertainty=()=>{
+    const token=++uCancel.current;const ids=net.nodes.map(n=>n.id);const L0=(net.layoutLinks||net.links);const orig=ids.map(id=>clus.byId.get(id));
+    const size0=new Map();for(const c of orig)if(c!=null&&c>=0)size0.set(c,(size0.get(c)||0)+1);
+    const base=laid?new Map(laid.nodes.map(n=>[n.id,[n.x,n.y]])):null;const X=base?ids.map(id=>base.get(id)):null;
+    const stabSum=new Float64Array(ids.length),stabN=new Int32Array(ids.length),d2=new Float64Array(ids.length);let posRuns=0,k=0;const t0=performance.now();
+    const doPos=uPos&&layout!=="d3"&&base;
+    const step=()=>{if(token!==uCancel.current)return;
+      const r1=bootstrapOnce({nodes:net.nodes,links:L0,orig,size0,X:doPos?X:null,k,resolution:res,minSize:minCl,layout,layoutOpt:{attr,rep,grav,vosA,vosR,norm,stressWeighted:stressW,stressAlpha:stressA,stressIters:stressI}});
+      for(let i=0;i<ids.length;i++){if(!Number.isNaN(r1.stab[i])){stabSum[i]+=r1.stab[i];stabN[i]++;}if(r1.d2)d2[i]+=r1.d2[i];}if(r1.d2)posRuns++;
+      k++;setUProg(k);
+      if(k<uRuns){setTimeout(step,0);return;}
+      const map=new Map();ids.forEach((id,i)=>map.set(id,{stab:stabN[i]?stabSum[i]/stabN[i]:null,spread:posRuns?Math.sqrt(d2[i]/posRuns):null}));
+      const st=[...map.values()].map(u=>u.stab).filter(v=>v!=null),sp=[...map.values()].map(u=>u.spread).filter(v=>v!=null).sort((a,b)=>a-b);
+      setURes({key:uKey,map,runs:uRuns,pos:posRuns>0,meanStab:st.reduce((a,b)=>a+b,0)/(st.length||1),low:st.filter(v=>v<0.7).length,medSpread:sp.length?sp[sp.length>>1]:null,ms:Math.round(performance.now()-t0)});setUProg(null);};
+    setUProg(0);setTimeout(step,0);};
+  useEffect(()=>{uCancel.current++;setUProg(null);},[uKey]);
+  // Time animation (0.9999): the layout stays fixed; a node is shown from the first year with a record behind it
+  // (co-citation: a citing record), sized by its records up to that year (cumulative) or within the last k years (window)
+  const nodeYears=useMemo(()=>new Map(net.nodes.map(n=>[n.id,((n.info&&n.info.docIdx)||[]).map(i=>recYears[i]).filter(y=>y>1000).sort((a,b)=>a-b)])),[net,recYears]);
+  const tYearEff=tYear==null||tYear<yMinAll||tYear>yMaxAll?yMaxAll:tYear;
+  const tCounts=useMemo(()=>{if(!tOn||view!=="map")return null;const lo=tMode==="win"?tYearEff-tWin+1:-Infinity;const m=new Map();let mx=1;
+    for(const [id,ys] of nodeYears){let c=0;for(const y of ys){if(y>tYearEff)break;if(y>=lo)c++;}m.set(id,c);mx=Math.max(mx,ys.length);}
+    return{m,mx};},[tOn,view,nodeYears,tYearEff,tMode,tWin]);
+  const tHidden=useMemo(()=>tCounts?new Set([...tCounts.m].filter(([,c])=>!c).map(([id])=>id)):null,[tCounts]);
+  const tSize=useMemo(()=>{if(!tCounts||sizeBy!=="docs")return null;const m=new Map(tCounts.m);m.set("\u0000max",tCounts.mx);return m;},[tCounts,sizeBy]);   // the extra entry fixes the size scale at the final maximum
+  useEffect(()=>{if(!tPlay)return;const t=setInterval(()=>setTYear(y=>{const c=y==null?yMinAll:y;if(c>=yMaxAll){setTPlay(false);return yMaxAll;}return c+1;}),tSpeed);return()=>clearInterval(t);},[tPlay,tSpeed,yMinAll,yMaxAll]);
   // Manual positions belong to one analysis and layout; they are cleared when either changes
   useEffect(()=>{setOver({});setSel(null);},[laid]);
   const graphH=full?Math.max(400,vh-(view==="matrix"?340:275)):Math.max(520,Math.min(Math.round(vh*0.85),Math.round((w||800)*0.85)));
@@ -4841,7 +4932,8 @@ function NetworkPanel({records,hc}){
       <div ref={wr} style={{width:"100%",position:"relative"}}>
         {nodeRecView&&<RecordOverlay view={nodeRecView} setView={setNodeRecView} records={records} hc={hc}/>}
         {sel&&(view==="matrix"||layout!=="d3")&&(()=>{const n=net.nodes.find(x=>x.id===sel);return n?<NodePopup node={n} records={records} highlighted={hl===sel} onHighlight={()=>setHl(h=>h===sel?null:sel)}
-          onOpen={v=>setNodeRecView(v)} onClose={()=>{setSel(null);setHl(null);}} unit={effUnit} nNb={net.links.filter(l=>l.source===sel||l.target===sel).length}
+          onOpen={v=>setNodeRecView(v)} extra={[abScale&&abScale.info.get(n.id)?(()=>{const o=abScale.info.get(n.id);return`A (${abScale.labA}): ${o.a} of ${abScale.NA} records · B (${abScale.labB}): ${o.b} of ${abScale.NB}${o.d!=null?` · d = ${o.d>0?"+":""}${o.d.toFixed(2)}`:""}`;})():null,
+            uRes&&uRes.key===uKey&&uRes.map.get(n.id)?(()=>{const u=uRes.map.get(n.id);return`Bootstrap (${uRes.runs} runs): cluster stability ${u.stab==null?"–":u.stab.toFixed(2)}${u.spread!=null?` · position spread ${(u.spread*sc).toFixed(1)} px`:""}`;})():null].filter(Boolean).join(" · ")||null} onClose={()=>{setSel(null);setHl(null);}} unit={effUnit} nNb={net.links.filter(l=>l.source===sel||l.target===sel).length}
           onReport={view!=="map"?null:()=>downloadNodeReport({node:n,net,records,hc,svg:wr.current&&wr.current.querySelector("svg"),analysis,unit:effUnit,minDocs,minCites,maxNodes,layout,clusters:clus,linkWidth})}/>:null;})()}
         {net.nodes.length&&view==="territories"
           ?(layout==="d3"?<div style={{color:C.textDim,padding:20}}>Territories need a fixed layout: choose ForceAtlas2, VOS-inspired or Stress majorization under Layout.</div>
@@ -4854,9 +4946,24 @@ function NetworkPanel({records,hc}){
               onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} linkShare={linkShare} backbone={backbone} fit={mFit}
               valueLabel={linkWidth==="assoc"?"Association strength":linkWidth==="uniform"?(mLevel==="clusters"?"Number of links":"Link (present)"):analysis==="coupling"?"Shared references":analysis==="cocitation"?"Co-citations":analysis==="keywords"?"Co-occurrences":"Shared records"}/>
           :net.nodes.length
-          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={sizeVal} colorOf={colorScale?colorScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres} linkStyle={linkStyle} linkWidth={linkWidth} linkShare={linkShare} backbone={backbone} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}/>)
+          ?(layout==="d3"?<ForceNetwork network={netC}/>:<StaticNetwork network={laid} w={w} h={graphH} overrides={disp} selected={sel} onMove={(id,x,y)=>setOver(o=>({...o,[id]:{x,y}}))} onSelect={id=>{setSel(id);setHl(h=>h&&id?id:null);}} clusters={clus.byId} scale={scale} labelSize={labelSize} sizeVal={tSize||sizeVal} hiddenIds={tHidden} unc={uShow&&uRes&&uRes.key===uKey?uRes.map:null} colorOf={colorScale?colorScale.col:abScale?abScale.col:stabScale?stabScale.col:null} labelScale={labelScale} labelHide={labelHide} palKey={catPal} spheres={spheres} linkStyle={linkStyle} linkWidth={linkWidth} linkShare={linkShare} backbone={backbone} highlight={hl&&net.nodes.some(n=>n.id===hl)?hl:null}/>)
           :<div style={{color:C.textDim,padding:20}}>No nodes meet the thresholds.</div>}
       </div>
+      {view==="map"&&layout!=="d3"&&<div data-time style={{display:"flex",alignItems:"center",gap:10,marginTop:8,fontSize:11,color:C.textDim,flexWrap:"wrap"}}>
+        <label style={{display:"flex",gap:6,alignItems:"center",color:C.text,cursor:"pointer"}}><input type="checkbox" checked={tOn} onChange={e=>{setTOn(e.target.checked);setTPlay(false);}} style={{accentColor:C.accent}}/>Time animation</label>
+        {tOn&&<><button data-play onClick={()=>{if(!tPlay&&tYearEff>=yMaxAll)setTYear(yMinAll);setTPlay(p=>!p);}} style={{...btnStyle,padding:"3px 10px"}}>{tPlay?"⏸ Pause":"▶ Play"}</button>
+          <input type="range" min={yMinAll} max={yMaxAll} step={1} value={tYearEff} onChange={e=>{setTPlay(false);setTYear(+e.target.value);}} style={{width:220,accentColor:C.accent}}/>
+          <span data-year style={{fontFamily:mono,fontSize:15,fontWeight:700,color:C.accent,minWidth:44}}>{tYearEff}</span>
+          <select value={tMode} onChange={e=>setTMode(e.target.value)} style={selStyle}><option value="cum">Cumulative (up to the year)</option><option value="win">Window (last years)</option></select>
+          {tMode==="win"&&<select value={tWin} onChange={e=>setTWin(+e.target.value)} style={selStyle}>{[1,2,3,5,10].map(k=><option key={k} value={k}>{k} year{k>1?"s":""}</option>)}</select>}
+          <select value={tSpeed} onChange={e=>setTSpeed(+e.target.value)} style={selStyle} title="Speed"><option value={1200}>Slow</option><option value={700}>Normal</option><option value={300}>Fast</option></select>
+          <span>{tHidden?`${net.nodes.length-tHidden.size} of ${net.nodes.length} nodes`:""}{sizeBy!=="docs"?" · node size follows the chosen metric, not time":""}</span></>}
+      </div>}
+      {abScale&&view==="map"&&<div data-ab-legend style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:10.5,color:C.textDim,flexWrap:"wrap"}}>
+        <span style={{color:C.text}}>B: {abScale.labB} ({abScale.NB})</span>
+        <span style={{flex:"0 0 220px",height:10,borderRadius:3,background:`linear-gradient(to right, ${[0,.25,.5,.75,1].map(t=>abScale.P(t)).join(",")})`}}/>
+        <span style={{color:C.text}}>A: {abScale.labA} ({abScale.NA})</span>
+        <span>Colour: the node's share of A's records against its share of B's, d = (pA − pB)/(pA + pB), from only B (−1) through equal (0) to only A (+1). Shares are relative to each group's size. Dark grey: no records in either group. Click a node for its counts.</span></div>}
       {colorScale&&view==="map"&&<div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:10.5,color:C.textDim}}>
         <span style={{fontFamily:mono}}>{colorScale.isYear?Math.round(colorScale.lo):fmtNum(colorScale.lo,3)}</span>
         <span style={{flex:"0 0 220px",height:10,borderRadius:3,background:`linear-gradient(to right, ${[0,.25,.5,.75,1].map(t=>colorScale.P(t)).join(",")})`}}/>
@@ -4917,13 +5024,21 @@ function NetworkPanel({records,hc}){
           {field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle}>{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}</>}
         {view==="map"&&<>{field("Color by",<select value={effColor} onChange={e=>setColorBy(e.target.value)} style={selStyle}>
           <option value="cluster">Cluster</option>
+          <option value="ab">Group A vs B (comparison)</option>
+          {uRes&&uRes.key===uKey&&<option value="stab">Cluster stability (bootstrap)</option>}
           <option value="yMed">{analysis==="cocitation"?"Median year of citing records":"Median publication year"}</option>
           <option value="yMean">{analysis==="cocitation"?"Mean year of citing records (VOSviewer)":"Mean publication year (VOSviewer)"}</option>
           {analysis==="cocitation"&&effUnit==="article"&&<option value="yOwn">Publication year of the cited work</option>}
           {SNA_SIZE_OPTS.filter(([k])=>k!=="docs").map(([k,l])=><option key={k} value={"metric:"+k}>{l}</option>)}</select>)}
-        {effColor==="cluster"
+        {effColor==="ab"?null:effColor==="cluster"
           ?field("Cluster palette",<select value={catPal} onChange={e=>setCatPal(e.target.value)} style={selStyle} title="Also used in the Historiograph">{Object.entries(CAT_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)
           :field("Colour scale",<select value={seqPal} onChange={e=>setSeqPal(e.target.value)} style={selStyle}>{Object.entries(SEQ_PALETTES).map(([k,v])=><option key={k} value={k}>{v.l}</option>)}</select>)}</>}
+        {effColor==="ab"&&<>
+          {field("Compare by",<select value={abDim} onChange={e=>{setAbDim(e.target.value);setAbA(null);setAbB("__rest");}} style={selStyle}><option value="period">Period</option><option value="source">Database</option><option value="country">Country</option><option value="journal">Journal</option><option value="doctype">Document type</option></select>)}
+          {abDim==="period"?field(`A: ${yMinAll}–${abSplitEff} · B: ${abSplitEff+1}–${yMaxAll}`,<input type="range" min={yMinAll} max={yMaxAll-1} step={1} value={abSplitEff} onChange={e=>setAbSplit(+e.target.value)} style={{width:"100%",accentColor:C.accent}}/>)
+            :<>{field("Group A",<select value={abAEff||""} onChange={e=>setAbA(e.target.value)} style={selStyle}>{abOptions.slice(0,200).map(([v,c])=><option key={v} value={v}>{v} ({c})</option>)}</select>)}
+               {field("Group B",<select value={abBEff} onChange={e=>setAbB(e.target.value)} style={selStyle}><option value="__rest">All other records</option>{abOptions.filter(([v])=>v!==abAEff).slice(0,200).map(([v,c])=><option key={v} value={v}>{v} ({c})</option>)}</select>)}</>}
+        </>}
         {effColor==="cluster"&&!(CAT_PALETTES[catPal]||{}).cycle&&clus.clusters.length>(CAT_PALETTES[catPal]||{c:[]}).c.length&&<div style={{fontSize:10,color:C.textDim}}>{clus.clusters.length} clusters, {(CAT_PALETTES[catPal]).c.length} colours: the smallest clusters are grey. Raise <i>Min. size</i> or lower the resolution.</div>}
         {view!=="landscape"&&view!=="territories"&&<><div style={grpT}>Links</div>
         {view==="map"&&field("Link shape",<select value={linkStyle} onChange={e=>setLinkStyle(e.target.value)} style={selStyle}><option value="straight">Straight</option><option value="curved">Curved (arcs)</option><option value="bundled">Bundled by cluster</option></select>)}
@@ -4942,6 +5057,15 @@ function NetworkPanel({records,hc}){
         {field(`Label size ${labelSize} px`,<input type="range" min={6} max={24} step={1} value={labelSize} onChange={e=>setLabelSize(+e.target.value)} style={{width:"100%",accentColor:C.accent}}/>)}
         {view!=="matrix"&&<><label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={labelScale} onChange={e=>setLabelScale(e.target.checked)} style={{accentColor:C.accent}}/>Scale labels with node size</label>
         {view==="map"&&field(`Hide labels of smallest ${Math.round(labelHide*100)} %`,<input type="range" min={0} max={0.9} step={0.05} value={labelHide} onChange={e=>setLabelHide(+e.target.value)} style={{width:"100%",accentColor:C.accent}} title="Labels of the smallest nodes are hidden (the selected node keeps its label)"/>)}</>}
+        {view==="map"&&<><div style={grpT}>Uncertainty</div>
+          <div style={{display:"flex",gap:10}}>{field("Bootstrap runs",<select value={uRuns} onChange={e=>setURuns(+e.target.value)} style={selStyle}>{[10,20,50,100].map(v=><option key={v} value={v}>{v}</option>)}</select>)}</div>
+          {layout!=="d3"&&<label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}} title="Recompute the layout in every run (slower, above all for VOS-inspired)"><input type="checkbox" checked={uPos} onChange={e=>setUPos(e.target.checked)} style={{accentColor:C.accent}}/>Also positions</label>}
+          {uProg!=null?<button onClick={()=>{uCancel.current++;setUProg(null);}} style={btnStyle}>Running {uProg}/{uRuns} … click to stop</button>
+            :<button data-unc-run onClick={runUncertainty} style={btnStyle}>{uRes&&uRes.key===uKey?"Run again":"Run bootstrap"}</button>}
+          {uRes&&uRes.key===uKey&&<>
+            <label style={{display:"flex",gap:6,alignItems:"center",fontSize:11,color:C.text,cursor:"pointer"}}><input type="checkbox" checked={uShow} onChange={e=>setUShow(e.target.checked)} style={{accentColor:C.accent}}/>Show on the map</label>
+            <div data-unc-sum style={{fontSize:10.5,color:C.text,lineHeight:1.5}}>{uRes.runs} runs ({(uRes.ms/1000).toFixed(1)} s): mean cluster stability {uRes.meanStab.toFixed(2)}; {uRes.low} node{uRes.low===1?"":"s"} below 0.7{uRes.pos&&uRes.medSpread!=null?`; median position spread ${(uRes.medSpread*sc).toFixed(1)} px`:""}.</div></>}
+          <div style={{fontSize:10,color:C.textDim,lineHeight:1.5,marginTop:-4}}>How much would the map change with slightly different data? Each run draws every link weight from a Poisson distribution around the observed weight, reclusters and (optionally) recomputes and aligns the layout. Dashed ring: the node changes cluster-mates between runs (wider = less stable; stability = mean Jaccard similarity of its cluster-mates, 1 = always the same). Soft disc: how far the node moves between runs, after rotating and scaling each run onto the map. A large disc inside a dense group mostly means its place within the group is arbitrary. Links of weight 1 are drawn as 0 in about a third of the runs, so sparse networks show more uncertainty. Also available as <i>Color by: Cluster stability</i>.</div></>}
         {manual&&view==="map"&&<><div style={grpT}>Positions</div>
         {field(`Remove overlap ${Math.round(ovK*100)} %`,<input type="range" min={0} max={1} step={0.05} value={ovK} onChange={e=>setOvK(+e.target.value)} title="0 % = layout as computed; 100 % = no circles overlap" style={{width:"100%",accentColor:C.accent}}/>)}
         <button onClick={()=>{setOver({});setOvK(0);}} disabled={!Object.keys(over).length&&!ovK} style={btnStyle}>Reset positions</button>

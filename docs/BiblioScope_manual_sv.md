@@ -1,4 +1,4 @@
-# BiblioScope 0.9998 – Instruktionsbok för studenter
+# BiblioScope 0.9999 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -238,6 +238,14 @@ Så läser du den: ett tätt kvadratiskt block på diagonalen är ett sammanhål
 - Territorierna följer layouten. VOS-inspired och ForceAtlas2 placerar kluster åtskilda och ger sammanhållna territorier; Stress majorization följer väglängder och kan dela upp ett kluster i flera delar. Namnet placeras då i den största delen och flyttas om det skulle överlappa ett annat namn.
 - Klicka på en cell för att öppna dess nod. **⬇ PNG** sparar vyn som bild.
 
+### 5.6e Jämföra två grupper, tidsanimering och osäkerhet (karta)
+
+**Grupp A mot B.** *Color by: Group A vs B (comparison)* färgar varje nod efter hur mycket mer den hör till den ena gruppen än den andra. *Compare by*: *Period* (ett reglage anger grupp A:s sista år), *Database* (databas; sammanslagna poster räknas för varje databas de kommer från), *Country*, *Journal* eller *Document type*, med *Group B* antingen ett annat värde eller *All other records* (alla övriga poster). Färgen är d = (pA − pB)/(pA + pB), där pA är nodens poster i A delat med alla poster i A (och likadant för B), så att en liten grupp inte dränks av en stor: lila = mest A, ljusgrå = lika, orange = mest B (ColorBrewer PuOr, färgblindsäker). Mörkgrå: inga poster i någon av grupperna. Nodrutan visar antalen. På dokumentnivå är varje nod en post, så noderna blir helt A eller helt B; jämförelsen säger mest för författare, tidskrifter, citerade verk och nyckelord.
+
+**Tidsanimering.** Kryssa i *Time animation* under kartan. Layouten ligger fast medan året ändras: en nod visas från första året med en post bakom sig (i co-citering den första citerande posten), och storleken växer med posterna fram till året (*Cumulative*) eller inom de senaste 1–10 åren (*Window*). Länkar visas mellan noder som syns. *▶ Play* stegar genom åren (*Slow*, *Normal*, *Fast*); dra i reglaget för att gå till ett år. Är *Node size by* satt till ett mått följer storleken måttet, och bara när noden visas följer tiden.
+
+**Osäkerhet.** *Run bootstrap* (panelgruppen *Uncertainty*) visar hur mycket kartan skulle ändras med lite andra data. Varje körning drar varje länkvikt ur en Poissonfördelning med den observerade vikten som medelvärde, klustrar om med samma inställningar och, med *Also positions*, räknar om layouten och vrider in den mot kartan. På kartan markerar en **streckad ring** noder vars klusterkamrater byts mellan körningarna (bredare = mindre stabil; stabiliteten är medelvärdet av Jaccardlikheten mellan nodens klusterkamrater, 1 = alltid samma), och en **mjuk skiva** visar hur långt noden flyttar sig. Panelen visar medelstabilitet, antal noder under 0,7 och median­spridning; *Color by: Cluster stability* färgar noderna efter stabilitet. Obs: länkar med vikten 1 försvinner i ungefär en tredjedel av körningarna, så glesa nätverk (många svaga länkar) ser osäkra ut; och inne i en tät grupp är en nods exakta plats godtycklig, så stora skivor där är väntade. 20 körningar tar ungefär en sekund för 150 noder med Stress majorization eller ForceAtlas2, längre med VOS-inspired.
+
 ### 5.7 Nätverksmått (Network statistics)
 
 Under klusterförteckningen beskriver *Network statistics* kartan som visas (efter *Show*, trösklarna och *Max. nodes*). Håll muspekaren över ett värde eller en kolumnrubrik för att se definitionen.
@@ -450,6 +458,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9998) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9999) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

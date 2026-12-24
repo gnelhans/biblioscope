@@ -1,4 +1,4 @@
-# BiblioScope 0.9995 – Student Manual
+# BiblioScope 0.9996 – Student Manual
 
 BiblioScope is a browser-based tool for exploring bibliographic data from Web of Science, Scopus and OpenAlex. You can describe a set of publications (output per year, journals, authors, countries, keywords), study how the publications cite each other (local citation analysis and historiographs), and draw science maps: bibliographic coupling, co-citation, co-authorship and keyword co-occurrence networks.
 
@@ -138,7 +138,7 @@ The status line shows how many nodes pass the thresholds and how many nodes and 
 | **Stress majorization** | Distances on screen follow the shortest paths in the network. Good overview of the overall structure. | *Use link strength* (strong links count as short paths), *Weight exponent α* (2 = accurate neighbourhoods, default; 0 = accurate overall shape), *Iterations* |
 | **Force (classic)** | The animated layout from earlier versions. | none |
 
-A short description of the chosen layout is shown in the panel just below *Layout*. With *Nodes as spheres* (under *Nodes and labels*) the nodes are drawn as shaded spheres.
+*Stress majorization* is the default layout, and links are drawn curved by default (*Link shape*); labels scale with node size by default. A short description of the chosen layout is shown in the panel just below *Layout*. With *Nodes as spheres* (under *Nodes and labels*) the nodes are drawn as shaded spheres.
 
 All layouts except *Force* are computed once and then drawn. The VOS-inspired layout can take a few seconds for networks with several hundred nodes; the page does not respond meanwhile.
 
@@ -202,6 +202,19 @@ Above the map, **View** switches between *Map* and *Matrix*. In the matrix each 
 
 How to read it: a dense square block on the diagonal is a coherent cluster. Coloured cells far from the diagonal are links between clusters; a row with many coloured cells across all blocks is a node that connects the field.
 
+### 5.6c Landscape view
+
+**View: Landscape** turns the map into a terrain. Each node adds its weight (*Node size by*) to a smooth surface around its position in the layout, so regions with many heavy nodes close together become hills and empty regions valleys (kernel density, as in VOSviewer's density view). The landscape uses the same layout and manual moves as the map.
+
+- **Colour by**: *Density* (colour scale from low to high) or *Clusters (cluster density)*: each cluster's share of the density gets its colour, and brightness shows the total density (as VOSviewer's cluster density view).
+- **Kernel width**: how far each node's weight spreads, as a share of the map radius. Small values give many sharp peaks, large values a few broad hills.
+- **Contour lines**: lines of equal density at equal steps (every fifth line thicker, as on a topographic map), or none.
+- **Hill shading**: light from the upper left, so slopes and peaks stand out.
+- **Show nodes as dots**, and **Labels**: the heaviest nodes are labelled first, and a label that would overlap an earlier one is skipped.
+- **Weight scale**: *Square root* (default), *Linear* or *Logarithmic*. With linear weights one very large node (for example a classic author in co-citation) can flatten the rest of the landscape.
+- The colour scale is topped at the 99th percentile of the surface, so a single peak does not decide the colours of everything else.
+- Click a label or a node to open its box. **⬇ PNG** saves the landscape as an image (twice the screen resolution).
+
 ### 5.7 Network statistics
 
 Below the cluster legend, *Network statistics* describes the map that is shown (after *Show*, the thresholds and *Max. nodes*). Hover over a figure or a column heading for its definition.
@@ -237,13 +250,15 @@ Choose which publications to show (*Top GCS*, *Top LCS*, *Top Linked*, *Top Page
 
 The row *Display* changes the drawing:
 
-- **Layout**: *Force* (as before) or *By year*: each unit is placed at the median publication year of its records, earliest at the top, like the historiograph of records.
+- **Layout**: *Force* (as before) or *By year*: each unit is placed at a year, earliest at the top, like the historiograph of records.
+  - **Year**: *First year* (default; the unit's first publication year in the collection) or *Median year* of its records. The median can mislead for units active over a long period, such as a journal with records from 2003 to 2025.
+  - **Span (first–last year)** (on by default): each unit is drawn as a capsule from its first to its last publication year, with the node at the chosen year.
 - **Node size**: records, LCS, GCS or PageRank (in the flow shown).
-- **Colour**: distinct colours (as before), *Clusters* (the flow shown, treated as undirected, clustered as in *Networks*) or *Median year* (Viridis or the scale chosen in *Networks*).
+- **Colour**: distinct colours (as before), *Clusters* (the flow shown, treated as undirected, clustered as in *Networks*) or *Year (as placed)* (Viridis or the scale chosen in *Networks*).
 - **Links**: *Arrows*, *Tapered* (wide at the citing unit, narrow at the cited) or *Plain lines*; **Shape**: straight or curved.
 - **Min. citations per arrow**: hides arrows that carry fewer citations; the units stay.
 
-Hover a node for its records, LCS, GCS, median year and PageRank. The metrics table also has LCS, GCS and median year.
+Hover a node for its records, LCS, GCS, years (first–last, median) and PageRank. The metrics table also has LCS, GCS and first, last and median year.
 
 - **Click a node** to list, below the network, every citation behind it: *Cited by (incoming)* shows citations to the unit, *Citing (outgoing)* citations from it. Rows marked *within* are citations between two records of the same unit.
 - *⬇ CSV* above the table saves the citations as a file, with author, year, title, source and DOI of the citing and the cited record.
@@ -411,6 +426,6 @@ Report at least: database(s), search string and date, number of records before a
 
 BiblioScope is free software under the MIT licence. It is developed at Data as Impact Lab, Swedish School of Library and Information Science, University of Borås.
 
-Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9995) [Computer software]. University of Borås.
+Cite as: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (Version 0.9996) [Computer software]. University of Borås.
 
 When you use the VOS-inspired layout, ForceAtlas2, stress majorization or the clustering, also cite the methods: van Eck & Waltman (2010), Jacomy et al. (2014), Gansner, Koren & North (2004) or Waltman, van Eck & Noyons (2010). Full references are under *License and acknowledgements* at the bottom of the app.

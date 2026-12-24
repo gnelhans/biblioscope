@@ -1,8 +1,8 @@
-# BiblioScope 0.9995 – teknisk dokumentation
+# BiblioScope 0.9996 – teknisk dokumentation
 
 Datum: 2026-12-24. Ersätter dokumentationen för 0.7–0.98. Licens: MIT (se `LICENSE`). Citering: se `CITATION.cff`.
 
-Dokumentet beskriver hur version 0.9995 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
+Dokumentet beskriver hur version 0.9996 är uppbyggd och hur nätverksanalyserna och layouterna är definierade. Ändringar version för version finns i `biblioscope_utv/CHANGELOG_TODO.md`. Användarmanualer finns i `docs/BiblioScope_manual_sv.md` och `docs/BiblioScope_manual_en.md`.
 
 ## 1. Filer
 
@@ -331,6 +331,16 @@ Ghoniem, M., Fekete, J.-D., & Castagliola, P. (2004). A comparison of the readab
 **Fullskärm i Networks.** Kartans höjd i fullskärm är nu fönsterhöjden − 275 px (matris: − 340 px), så att hjälptexten under kartan syns; tidigare − 200 px, och mushjulet över kartan zoomar i stället för att rulla sidan.
 
 **Test (0.9995).** Regressionsskriptet gav samma utdata som 0.9994. WoS + Scopus + OpenAlex (568 poster): alla sju urval i *Authors*, *Journals*, *Countries* och *Institutions* gav nätverk utan fel, och urvalen skiljer sig (t.ex. tidskrifter: flest LCS *Journal of Informetrics*, huvudstigen 12 tidskrifter och 11 pilar; första noden skiljer sig mellan urvalen Records, LCS, GCS och PageRank). *By year*: korrelationen mellan nodens y-läge och medianår 0,991 (30 författare). Avsmalnande och böjda länkar: 104 av 104. Minst 2 citeringar per pil: 58 pilar. Fullskärm (1440 × 860): hjälptextens underkant 770 px (karta) respektive 782 px (matris). Inga JavaScript-fel.
+
+## 6t. Landskapsvy, standardval och årsspann i citeringsflöden (0.9996)
+
+**Standardval i Networks.** Layout `stress` (tidigare `fa2`), *Link shape* `curved` (tidigare `straight`); *Scale labels with node size* var redan på. Valen sparas bara i minnet under sessionen (`useTabState`) och nollställs när en ny samling läses in, så standardvalen gäller varje gång sidan öppnas.
+
+**Landskap.** `LandscapeView` använder `shown` (layout + manuella flyttar + överlappsborttagning) och samma koordinater som kartan: x = w/2 + x·sc, y = h/2 + y·sc, sc = 0,44·min(w, h). Rutnät med cellstorlek 3 px. Varje nods vikt (`Node size by`: antal dokument eller valt mått; omvandlad linjärt, √ eller log(1 + v)) fördelas bilinjärt på de fyra närmaste cellerna och jämnas ut med tre lådfilter i x och y (≈ Gauss med σ = *Kernel width* · sc). Höjden H = täthet / 99:e percentilen av cellerna med täthet > 0, begränsad till 1. Täthetsläge: färg ur den sekventiella paletten vid H^0,75, blandad med bakgrunden med andel min(1, 6H). Klusterläge: en yta per kluster; cellens färg = klusterfärgerna viktade med klustrens andelar av tätheten, blandad med bakgrunden med andel min(1, 1,25·√H) (jfr VOSviewers *cluster density*). Skuggning: normalen ur centrala differenser av H (överdrift 55), Lambert-belysning från (−1, −1, 1,4), ljusfaktor 0,45 + 0,75·cos. Höjdkurvor: `d3.contours` på H vid k/(n + 1), k = 1…n; var femte tjockare. Etiketter: noderna i fallande vikt, en etikett hoppas över om dess ruta överlappar en tidigare; teckenstorlek ∝ (vikt / medianvikt)^0,25 inom 0,8–2,4 × *Label size* när *Scale labels with node size* är på. PNG: ytan, kurvorna, prickarna och etiketterna ritas om på en canvas i dubbel upplösning.
+
+**Citeringsflöden: år och spann.** `buildAggregateFlow` lägger till `yMax` (sista publiceringsår). `FlowNetwork` får `yearBy` (`first` | `median`, standard `first`) och `span` (standard på). I *By year* placeras och färgas enheten efter det valda året; med spann omfattar årsskalan alla enheters första till sista år, och en kapsel (bredd 1,4 × nodradien, minst 8 px) ritas bakom noden från första till sista år. Enheter med bara ett år får ingen kapsel. Måttabellen har kolumnerna *First year* och *Last year*.
+
+**Test (0.9996).** Regressionsskriptet gav samma utdata som 0.9995 (skriptet väljer layout uttryckligen). Nya standardval: layout `stress`, 1 500 av 1 500 länkar böjda, etikettskalning på. Landskap (WoS, co-citering av författare, 150 noder): bild, 12 höjdkurvor, 25 etiketter, 150 klickbara noder; klusterläge och kärnbredd 12 % omräknade på ca 0,3 s; 0 och 20 kurvor; alla etiketter som får plats 121; klick på etikett öppnar nodrutan; PNG 1,75 MB. Nyckelord, 400 noder: omräkning ca 0,15 s. Citeringsflöde, tidskrifter, Top LCS, *By year*: 17 kapslar för de 17 tidskrifter som har mer än ett år, korrelation mellan y-läge och första år 0,995, medianår 0,994. Inga JavaScript-fel.
 
 ## 6b. Klustring (0.8)
 

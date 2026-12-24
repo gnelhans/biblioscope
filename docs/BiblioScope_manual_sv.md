@@ -1,4 +1,4 @@
-# BiblioScope 0.9995 – Instruktionsbok för studenter
+# BiblioScope 0.9996 – Instruktionsbok för studenter
 
 BiblioScope är ett webbläsarbaserat verktyg för att utforska bibliografiska data från Web of Science, Scopus och OpenAlex. Du kan beskriva en mängd publikationer (utgivning per år, tidskrifter, författare, länder, nyckelord), undersöka hur publikationerna citerar varandra (lokal citeringsanalys och historiografer) och rita vetenskapskartor: nätverk för bibliografisk koppling, co-citering, sampublicering och samförekomst av nyckelord.
 
@@ -139,7 +139,7 @@ Statusraden visar hur många noder som uppfyller gränsvärdena och hur många n
 | **Stress majorization** (stress-majorisering) | Avstånden på skärmen följer de kortaste vägarna i nätverket. Bra översikt över helheten. | *Use link strength* (starka länkar räknas som korta vägar), *Weight exponent α* (2 = noggrant i grannskapen, standard; 0 = noggrant i helheten), *Iterations* |
 | **Force (classic)** | Den animerade layouten från tidigare versioner. | inga |
 
-En kort beskrivning av den valda layouten visas i panelen direkt under *Layout*. Med *Nodes as spheres* (under *Nodes and labels*) ritas noderna som skuggade klot.
+*Stress majorization* är standardlayout, och länkarna ritas som bågar som standard (*Link shape*); etiketterna skalas med nodstorleken som standard. En kort beskrivning av den valda layouten visas i panelen direkt under *Layout*. Med *Nodes as spheres* (under *Nodes and labels*) ritas noderna som skuggade klot.
 
 Alla layouter utom *Force* räknas ut en gång och ritas sedan. Den VOS-inspirerade layouten kan ta några sekunder för nätverk med flera hundra noder, och sidan svarar inte under tiden.
 
@@ -203,6 +203,19 @@ Ovanför kartan växlar **View** mellan *Map* (karta) och *Matrix* (matris). I m
 
 Så läser du den: ett tätt kvadratiskt block på diagonalen är ett sammanhållet kluster. Färgade celler långt från diagonalen är länkar mellan kluster; en rad med många färgade celler i alla block är en nod som binder samman fältet.
 
+### 5.6c Landskapsvy
+
+**View: Landscape** gör kartan till en terräng. Varje nod lägger sin vikt (*Node size by*) på en jämn yta kring sin plats i layouten, så att områden med många tunga noder nära varandra blir kullar och tomma områden dalar (kärntäthet, som i VOSviewers *density view*). Landskapet använder samma layout och manuella flyttar som kartan.
+
+- **Colour by** (färg): *Density* (färgskala från låg till hög täthet) eller *Clusters (cluster density)*: varje klusters andel av tätheten får klustrets färg, och ljusstyrkan visar den totala tätheten (som VOSviewers *cluster density view*).
+- **Kernel width** (kärnans bredd): hur långt varje nods vikt sprids, som andel av kartans radie. Små värden ger många spetsiga toppar, stora värden några breda kullar.
+- **Contour lines** (höjdkurvor): linjer med lika täthet i lika steg (var femte linje tjockare, som på en topografisk karta), eller inga.
+- **Hill shading** (skuggning): ljus från övre vänstra hörnet, så att sluttningar och toppar framträder.
+- **Show nodes as dots** (visa noder som prickar) och **Labels** (etiketter): de tyngsta noderna får etikett först, och en etikett som skulle överlappa en tidigare hoppas över.
+- **Weight scale** (viktskala): *Square root* (kvadratrot, standard), *Linear* eller *Logarithmic*. Med linjära vikter kan en mycket stor nod (t.ex. en klassisk författare i co-citering) platta till resten av landskapet.
+- Färgskalans topp ligger vid ytans 99:e percentil, så att en enskild topp inte bestämmer färgerna för allt annat.
+- Klicka på en etikett eller nod för att öppna dess ruta. **⬇ PNG** sparar landskapet som bild (dubbel skärmupplösning).
+
 ### 5.7 Nätverksmått (Network statistics)
 
 Under klusterförteckningen beskriver *Network statistics* kartan som visas (efter *Show*, trösklarna och *Max. nodes*). Håll muspekaren över ett värde eller en kolumnrubrik för att se definitionen.
@@ -238,13 +251,15 @@ Välj *Top LCS*, *Top GCS* eller *Top Linked* och antal publikationer (*Top N*).
 
 Raden *Display* ändrar ritningen:
 
-- **Layout**: *Force* (som tidigare) eller *By year*: varje enhet placeras vid medianåret för sina poster, tidigast överst, som i historiografen för poster.
+- **Layout**: *Force* (som tidigare) eller *By year*: varje enhet placeras vid ett år, tidigast överst, som i historiografen för poster.
+  - **Year** (år): *First year* (standard; enhetens första publiceringsår i samlingen) eller *Median year* (medianåret för dess poster). Medianen kan vilseleda för enheter som varit aktiva länge, t.ex. en tidskrift med poster från 2003 till 2025.
+  - **Span (first–last year)** (utsträckning, påslaget som standard): varje enhet ritas som en kapsel från första till sista publiceringsår, med noden vid det valda året.
 - **Node size** (nodstorlek): poster, LCS, GCS eller PageRank (i det visade flödet).
-- **Colour** (färg): skilda färger (som tidigare), *Clusters* (det visade flödet, behandlat som oriktat, klustrat som i *Networks*) eller *Median year* (medianår; Viridis eller den skala som valts i *Networks*).
+- **Colour** (färg): skilda färger (som tidigare), *Clusters* (det visade flödet, behandlat som oriktat, klustrat som i *Networks*) eller *Year (as placed)* (året enheten placeras vid; Viridis eller den skala som valts i *Networks*).
 - **Links** (länkar): *Arrows* (pilar), *Tapered* (avsmalnande: bred vid den citerande enheten, smal vid den citerade) eller *Plain lines*; **Shape** (form): raka eller böjda.
 - **Min. citations per arrow** (minsta antal citeringar per pil): döljer pilar med färre citeringar; enheterna står kvar.
 
-Håll muspekaren över en nod för att se poster, LCS, GCS, medianår och PageRank. Måttabellen har också LCS, GCS och medianår.
+Håll muspekaren över en nod för att se poster, LCS, GCS, år (första–sista, median) och PageRank. Måttabellen har också LCS, GCS samt första, sista och medianår.
 
 - **Klicka på en nod** för att under nätverket få en lista över alla citeringar bakom den: *Cited by (incoming)* visar citeringar till enheten, *Citing (outgoing)* citeringar från den. Rader markerade *within* är citeringar mellan två poster från samma enhet.
 - Med *⬇ CSV* ovanför tabellen sparas citeringarna som en fil, med författare, år, titel, källa och DOI för citerande och citerad post.
@@ -412,6 +427,6 @@ Redovisa minst: databas(er), söksträng och datum, antal poster före och efter
 
 BiblioScope är fri programvara under MIT-licensen. Verktyget utvecklas vid Data as Impact Lab, Bibliotekshögskolan, Högskolan i Borås.
 
-Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9995) [Programvara]. Högskolan i Borås.
+Citera så här: Eklund, J., & Nelhans, G. (2026). *BiblioScope* (version 0.9996) [Programvara]. Högskolan i Borås.
 
 Om du använder den VOS-inspirerade layouten, ForceAtlas2, stress-majorisering eller klustringen, citera också metoderna: van Eck & Waltman (2010), Jacomy m.fl. (2014), Gansner, Koren & North (2004) respektive Waltman, van Eck & Noyons (2010). Fullständiga referenser finns under *License and acknowledgements* längst ner i appen.

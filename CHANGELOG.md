@@ -1,5 +1,19 @@
 # BiblioScope – ändringslogg och att-göra
 
+## Version 0.9996 (2026-12-24)
+
+**Networks**
+- Standardval: layout *Stress majorization*, *Link shape* böjda länkar, etiketter skalade med nodstorlek.
+- *View: Landscape*: täthetsyta över layouten med höjdkurvor och skuggning; färg efter täthet eller kluster (klustertäthet); kärnbredd, antal höjdkurvor, viktskala (linjär, kvadratrot, log), prickar och etiketter; export till PNG.
+
+**Historiograph: citeringsflöden**
+- *By year*: placering efter första år (standard) eller medianår.
+- *Span (first–last year)*: enheterna ritas som kapslar från första till sista publiceringsår.
+- Måttabellen har första och sista år.
+
+**Att göra**
+- [ ] Landskap: välja ljusriktning och höjdöverdrift; landskap för en delmängd (grupp A/B, se förslag 2).
+
 ## Version 0.9995 (2026-12-24)
 
 **Historiograph: Authors, Journals, Countries, Institutions**
@@ -60,7 +74,7 @@
 **Bygge**: med repots byggskript och beroenden från npm (filen 782 kB).
 
 **Att göra: nya visualiseringar (förslag 2026-12-21, utvärderas i tur och ordning)**
-- [ ] Landskap med höjdkurvor (täthet som VOSviewers moln, med isohypser och skuggning).
+- [x] Landskap med höjdkurvor (täthet som VOSviewers moln, med isohypser och skuggning). Klart i 0.9996.
 - [ ] Jämförelse på samma karta (grupp A och B från Comparison, divergerande färgskala).
 - [ ] Kartans osäkerhet (upprepade körningar; halo för noder som byter kluster, spridningsyta för position).
 - [ ] Territorier (Voronoi-regioner per kluster, nyckelord som namn).
